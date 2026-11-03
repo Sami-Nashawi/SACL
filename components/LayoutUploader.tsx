@@ -1,0 +1,232 @@
+"use client";
+import { useEffect, useMemo, useState } from "react";
+import PlanPreview from "@/components/PlanPreview";
+import { analyze, fileKey, pickFromFolder, type SourceFile, type SourceLine } from "@/lib/drawing";
+import { cleanLayer, readDxf } from "@/lib/dxf";
+import { colorFor } from "@/lib/colors";
+import { orderAlong, partName } from "@/lib/order";
+import { measure } from "@/lib/cable-types";
+import { apiFetch } from "@/lib/api";
+
+type Row = { include: boolean; name: string; src: string; points: [number, number][]; n: number; total: number; custom: boolean };
+type Meta = Record<string, { label: string; color: string }>; // per kind of line: its name and colour
+const fmt = (m: number) => (m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(2)} km`);
+const stem = (name: string) => name.replace(/\.(dwg|dxf)$/i, "");
+
+// Adds a layout from drawings. Choose a sheet together with the drawings it links to (DWG or DXF): they are matched by file name
+// and placed where the sheet says, and anything still missing is listed. Then name each kind of line and save.
+export default function LayoutUploader({ existing, onSaved }: { existing: string[]; onSaved: (project: string) => void }) {
+  const [files, setFiles] = useState<SourceFile[]>([]);
+  const [reading, setReading] = useState("");
+  const [problems, setProblems] = useState<string[]>([]);
+  const [groupPref, setGroupPref] = useState<"auto" | "file" | "layer">("auto");
+  const [rows, setRows] = useState<Row[]>([]);
+  const [meta, setMeta] = useState<Meta>({});
+  const [layout, setLayout] = useState("");
+  const [zone, setZone] = useState(40);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [selected, setSelected] = useState<number | null>(null);
+  const [open, setOpen] = useState<Record<string, boolean>>({}); // kinds with many lines stay collapsed until opened
+
+  const analysis = useMemo(() => analyze(files), [files]);
+  const multi = analysis.sources.length > 1;
+  const groupBy = groupPref === "auto" ? (multi ? "file" : "layer") : groupPref;
+
+  // Build the list of lines to review. One kind per linked drawing (a utility with many separate lines), or one per layer.
+  useEffect(() => {
+    const key = (l: SourceLine) => (groupBy === "file" ? l.source : multi ? `${l.source}|${l.layer ?? "0"}` : l.layer ?? "0");
+    const label = (l: SourceLine) => (groupBy === "file" ? l.source : multi ? `${l.source} · ${cleanLayer(l.layer ?? "0")}` : cleanLayer(l.layer ?? "0"));
+    const labels = new Map(analysis.lines.map((l) => [key(l), label(l)]));
+    const keys = [...labels.keys()];
+    setMeta(Object.fromEntries(keys.map((k, i) => [k, { label: labels.get(k)!, color: colorFor(labels.get(k)!, i) }])));
+    // Lines of one kind are numbered along the road, not in drawing order: "part 1" is at one end, the last part at the other.
+    setRows(keys.flatMap((k) => {
+      const group = orderAlong(analysis.lines.filter((l) => key(l) === k));
+      return group.map((l, i): Row => ({ include: true, name: partName(labels.get(k)!, i + 1, group.length), src: k, n: i + 1, total: group.length, custom: false, points: l.pts.map((p): [number, number] => [p.e, p.n]) }));
+    }));
+    setSelected(null); setOpen({});
+    if (files.length) setLayout((cur) => cur || stem((analysis.files.find((f) => f.role === "sheet") ?? analysis.files[0]).name));
+  }, [analysis, groupBy]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Reads one chosen file (DWG or DXF) into the common drawing shape.
+  const readOne = async (f: File): Promise<SourceFile> => {
+    if (/\.dwg$/i.test(f.name)) { const { readDwg } = await import("@/lib/dwg"); return { name: f.name, drawing: await readDwg(await f.arrayBuffer()) }; }
+    const r = readDxf(await f.text());
+    return { name: f.name, drawing: r.drawing, trimmedMB: r.trimmedMB };
+  };
+  const failure = (f: File, e: unknown) => /\.dwg$/i.test(f.name)
+    ? `${f.name}: could not be opened here (${e instanceof Error ? e.message : "unknown reason"}). Save it as DXF (AutoCAD 2018 ASCII) and add that instead.`
+    : `${f.name}: could not be read. Save it as ASCII DXF (AutoCAD 2018) and try again.`;
+  const merge = (cur: SourceFile[], added: SourceFile[]) => [...cur.filter((c) => !added.some((a) => fileKey(a.name) === fileKey(c.name))), ...added]; // the same name replaces the old file
+
+  const addFiles = async (list: File[]) => {
+    if (!list.length) return;
+    setMsg(null);
+    const bad: string[] = [], added: SourceFile[] = [];
+    for (const f of list) {
+      setReading(`Reading ${f.name}…${/\.dwg$/i.test(f.name) ? " A DWG can take several seconds, and the first one downloads a 10 MB reader." : ""}`);
+      await new Promise((r) => setTimeout(r, 30)); // let the screen show the message before the heavy work starts
+      try { added.push(await readOne(f)); } catch (e) { bad.push(failure(f, e)); }
+    }
+    setReading(""); setProblems(bad);
+    setFiles((cur) => merge(cur, added));
+  };
+
+  // The sheet says which drawings it needs. A web page cannot open files by the paths stored in the sheet, so the person picks the
+  // folder that holds them (subfolders included) and the app finds the right files by name, reading only those. Links inside links
+  // are followed, round by round.
+  const scanFolder = async (all: File[]) => {
+    if (!all.length) return;
+    setMsg(null);
+    const bad: string[] = [];
+    let current = files;
+    let total = 0;
+    for (let round = 0; round < 6; round++) {
+      const need = analyze(current).missing.map((m) => m.wanted);
+      const picks = pickFromFolder(all, need).filter((f) => !current.some((c) => fileKey(c.name) === fileKey(f.name)));
+      if (!picks.length) break;
+      const added: SourceFile[] = [];
+      for (const f of picks) {
+        setReading(`Reading ${f.name}… (${total + added.length + 1} found in the folder)${/\.dwg$/i.test(f.name) ? " A DWG can take several seconds." : ""}`);
+        await new Promise((r) => setTimeout(r, 30));
+        try { added.push(await readOne(f)); } catch (e) { bad.push(failure(f, e)); }
+      }
+      total += added.length;
+      current = merge(current, added);
+      if (!added.length) break;
+    }
+    setReading(""); setProblems(bad); setFiles(current);
+    const left = analyze(current).missing.length;
+    setMsg(total === 0
+      ? { ok: false, text: `None of the linked drawings are in that folder (${all.length} files looked at). Pick the folder that contains them, or a parent folder.` }
+      : { ok: left === 0, text: left === 0 ? `Found and read all ${total} linked drawings.` : `Found and read ${total} linked drawings. ${left} are still missing: they are not in that folder.` });
+  };
+
+  const update = (i: number, patch: Partial<Row>) => setRows((rs) => rs.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  const setMetaFor = (src: string, patch: Partial<Meta[string]>) => setMeta((m) => ({ ...m, [src]: { ...m[src], ...patch } }));
+  // Rename a whole kind once ("Etisalat") and every part that was not renamed by hand follows it.
+  const setLabel = (src: string, label: string) => {
+    setMetaFor(src, { label });
+    setRows((rs) => rs.map((r) => (r.src === src && !r.custom ? { ...r, name: partName(label, r.n, r.total) } : r)));
+  };
+  const chosen = rows.filter((r) => r.include);
+  const looksWrong = chosen.some((r) => r.points.some(([e, n]) => e < 100000 || e > 900000 || n < 0 || n > 10000000));
+  const srcs = Object.keys(meta);
+  const count = (src: string) => rows.filter((r) => r.src === src).length;
+
+  const save = async () => {
+    setBusy(true); setMsg(null);
+    const res = await apiFetch("/api/cables", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ project: layout, zone, cables: chosen.map((r) => ({ name: r.name, layer: meta[r.src].label, color: meta[r.src].color, points: r.points })) }) }).catch(() => null);
+    setBusy(false);
+    if (res?.ok) {
+      const j = (await res.json()) as { saved: number };
+      setMsg({ ok: true, text: `Saved ${j.saved} lines into "${layout}".` });
+      setRows([]); setMeta({}); setFiles([]); setProblems([]); onSaved(layout);
+    } else setMsg({ ok: false, text: res ? (((await res.json().catch(() => ({}))) as { error?: string }).error ?? "Could not save") : "No connection. Try again." });
+  };
+
+  const folderHint = (analysis.missing.find((m) => /[\\/]/.test(m.path))?.path ?? "").replace(/[\\/][^\\/]*$/, "");
+  const strays = analysis.files.some((f) => f.role === "sheet") ? analysis.files.filter((f) => f.role === "standalone").map((f) => f.name) : [];
+  const skipped = Object.entries(analysis.skipped).map(([k, v]) => `${v} ${k.toLowerCase()}${v > 1 ? "s" : ""}`).join(", ");
+
+  return (
+    <section className="card form">
+      <h2 className="h2">Add a layout from drawings</h2>
+      <p className="note">Choose the sheet (DWG or DXF). If it links other drawings, the app will tell you which ones it needs and where to look.</p>
+      <label className={`btn primary${reading ? " busy" : ""}`}>{files.length ? "Add more files" : "Choose the sheet or drawings"}
+        <input type="file" accept=".dxf,.dwg" multiple hidden disabled={!!reading} onChange={(e) => { const list = Array.from(e.target.files ?? []); e.target.value = ""; addFiles(list); }} />
+      </label>
+      {reading && <p className="note fade" role="status">{reading}</p>}
+      {problems.map((t, i) => <p key={i} role="alert" className="alert">{t}</p>)}
+
+      {files.length > 0 && (
+        <div className="filelist">
+          {analysis.files.map((f) => (
+            <div key={f.name} className="filerow">
+              <span><b>{f.name}</b><span className="meta">
+                {f.role === "sheet" ? ` · sheet: links ${f.links}, found ${f.found}` : f.role === "linked" ? " · linked drawing" : " · drawing"}{` · ${f.lines} lines`}
+              </span></span>
+              <button type="button" className="btn sm" onClick={() => setFiles((cur) => cur.filter((c) => c.name !== f.name))}>Remove</button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {analysis.missing.length > 0 && (
+        <div className="banner warn missing">
+          <b>This sheet needs {analysis.missing.length} other drawing{analysis.missing.length > 1 ? "s" : ""} that {analysis.missing.length > 1 ? "are" : "is"} not in the files you chose.</b>{" "}
+          Only the sheet's own lines are shown until you add them. A web page cannot open files on your computer by itself, so pick them here.
+          {folderHint && <> The sheet expects them in: <code>{folderHint}</code></>}
+          <div className="actions">
+            <label className={`btn primary${reading ? " busy" : ""}`}>Pick the folder with them
+              <input type="file" multiple hidden disabled={!!reading} {...({ webkitdirectory: "" } as object)} onChange={(e) => { const list = Array.from(e.target.files ?? []); e.target.value = ""; scanFolder(list); }} />
+            </label>
+            <label className="btn">Choose the files
+              <input type="file" accept=".dxf,.dwg" multiple hidden disabled={!!reading} onChange={(e) => { const list = Array.from(e.target.files ?? []); e.target.value = ""; addFiles(list); }} />
+            </label>
+          </div>
+          <p className="note">Folder picking works in Chrome and Edge on a computer. It also looks inside subfolders and reads only the files that are needed. Names to look for:</p>
+          <ul>{analysis.missing.slice(0, 16).map((m) => <li key={m.name}>{m.wanted}</li>)}{analysis.missing.length > 16 && <li>and {analysis.missing.length - 16} more</li>}</ul>
+          You can also continue without them.
+        </div>
+      )}
+      {strays.length > 0 && <p className="note">Not linked from the sheet, so read on their own: {strays.join(", ")}.</p>}
+      {files.length > 0 && analysis.lines.length === 0 && !reading && (
+        <p className="alert">No lines found. The lines must be polylines or lines in a drawing (not only in links that are missing).</p>
+      )}
+      {analysis.trimmedMB > 1 && <p className="note">A large file: {analysis.trimmedMB.toFixed(0)} MB of layer tables was set aside to keep it fast.</p>}
+      {skipped && <p className="banner warn">Skipped {skipped}: only lines and polylines can be read.</p>}
+      {analysis.curved > 0 && <p className="banner warn">{analysis.curved} polylines have curved parts. They are drawn as straight lines between their points.</p>}
+      {analysis.symbolsIgnored > 0 && <p className="note">Ignored {analysis.symbolsIgnored} tiny lines inside symbols (under 5 m): they are not utilities.</p>}
+
+      {rows.length > 0 && (
+        <>
+          <div className="row">
+            <label className="field">Layout name
+              <input list="layout-names" value={layout} onChange={(e) => setLayout(e.target.value)} placeholder="e.g. Al Tallah Road" />
+              <datalist id="layout-names">{existing.map((n) => <option key={n} value={n} />)}</datalist>
+            </label>
+            <label className="field">UTM zone
+              <input type="number" inputMode="numeric" min={1} max={60} value={zone} onChange={(e) => setZone(+e.target.value || 40)} />
+            </label>
+          </div>
+          {multi && (
+            <label className="field">Group lines by
+              <select value={groupBy} onChange={(e) => setGroupPref(e.target.value as "file" | "layer")}>
+                <option value="file">Drawing: one kind per file (a utility with many separate lines)</option>
+                <option value="layer">Layer inside each drawing</option>
+              </select>
+            </label>
+          )}
+          <p className="note">{rows.length} lines in {srcs.length} kinds. Name each kind (for example "Etisalat") and pick its colour; its separate lines are numbered along the road and follow that name. Tap a line in the plan or a row to see which one it is, then untick or rename single parts. Tick or untick a whole kind with the box next to its colour. Using an existing layout name adds to it.</p>
+          {looksWrong && <p className="banner warn">Some coordinates do not look like UTM metres. Check the drawing's coordinate system before saving.</p>}
+          <PlanPreview rows={rows} meta={meta} selected={selected} onSelect={setSelected} />
+          {srcs.map((src) => (
+            <div key={src} className="layergroup">
+              <div className="layerhead">
+                <input type="checkbox" checked={rows.some((r) => r.src === src && r.include)} onChange={(e) => setRows((rs) => rs.map((r) => (r.src === src ? { ...r, include: e.target.checked } : r)))} aria-label={`Include all of ${meta[src].label}`} />
+                <input type="color" value={meta[src].color} onChange={(e) => setMetaFor(src, { color: e.target.value })} aria-label={`Colour for ${meta[src].label}`} />
+                <input value={meta[src].label} onChange={(e) => setLabel(src, e.target.value)} aria-label={`Name for kind ${src}`} />
+                <span className="meta">{count(src)}</span>
+                {count(src) > 8 && <button type="button" className="btn sm" onClick={() => setOpen((o) => ({ ...o, [src]: !o[src] }))}>{open[src] ? "Hide" : "Show"}</button>}
+              </div>
+              {(count(src) <= 8 || open[src]) && rows.map((r, i) => r.src !== src ? null : (
+                <div key={i} className={`cablerow${selected === i ? " selected" : ""}`} onClick={() => setSelected(i)}>
+                  <input type="checkbox" checked={r.include} aria-label={`Include ${r.name}`} onChange={(e) => update(i, { include: e.target.checked })} />
+                  <input value={r.name} onChange={(e) => update(i, { name: e.target.value, custom: true })} onFocus={() => setSelected(i)} aria-label="Line name" />
+                  <span className="meta">{fmt(measure(r.points).lengthM)}</span>
+                </div>
+              ))}
+            </div>
+          ))}
+          <button className={`btn primary${busy ? " busy" : ""}`} disabled={busy || !layout.trim() || !chosen.length || chosen.some((r) => !r.name.trim())} onClick={save}>
+            {busy ? "Saving…" : `Save ${chosen.length} line${chosen.length === 1 ? "" : "s"}`}
+          </button>
+        </>
+      )}
+      {msg && <p role={msg.ok ? "status" : "alert"} className={msg.ok ? "banner ok" : "alert"}>{msg.text}</p>}
+    </section>
+  );
+}

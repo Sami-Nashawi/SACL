@@ -224,6 +224,12 @@ const P = [[358000, 2799000], [358050, 2799010], [358100, 2799040]];
   r = await admin.req("/api/cables?project=Road%20C"); ok(r.json.cables.length === 0, "deleted layout is gone", r.json.cables.length);
   r = await del(admin, "/api/layouts?name=NeverExisted"); ok(r.status === 200, "delete unknown layout does not crash", r.status);
 
+  // the DWG reader (WebAssembly) is served to signed-in people only
+  r = await new Client().req("/libredwg/dist/libredwg-web.js"); ok(r.status === 307, "signed-out cannot download the DWG reader", r.status);
+  r = await admin.req("/libredwg/dist/libredwg-web.js"); ok(r.status === 200 && /javascript/.test(r.headers.get("content-type") ?? "") && /LibreDwg/.test(r.text), "signed-in can download the DWG reader (script)", `${r.status} ${r.headers.get("content-type")}`);
+  r = await admin.req("/libredwg/wasm/libredwg-web.js"); ok(r.status === 200 && /javascript/.test(r.headers.get("content-type") ?? ""), "signed-in can download the reader's loader", r.status);
+  r = await admin.req("/libredwg/wasm/libredwg-web.wasm"); ok(r.status === 200 && /wasm/.test(r.headers.get("content-type") ?? "") && r.text.length > 1e6, "signed-in can download the reader (wasm)", `${r.status} ${r.headers.get("content-type")}`);
+
   // ---------- pages while signed in ----------
   const first = (await admin.req("/api/cables")).json.cables.find((c) => c.project === "Road A");
   for (const p of ["/", "/admin", "/admin/users", "/account", "/locate/demo", "/locate/Road%20A", "/locate/__ungrouped", "/locate/" + encodeURIComponent("Odd <b>&\"'")]) {

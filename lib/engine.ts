@@ -2,7 +2,7 @@ import { wrap360 } from "./angle";
 
 // Pure guidance engine: no browser code, so it can be tested and driven by the simulator.
 export type Pt = { e: number; n: number }; // east, north in metres
-export type Line = { name: string; pts: Pt[]; id?: string; layer?: string; color?: string };
+export type Line = { name: string; pts: Pt[]; id?: string; layer?: string; color?: string; source?: string };
 export type Guidance = {
   mode: "approach" | "follow";
   distance: number; // metres from you to the nearest point on the cable

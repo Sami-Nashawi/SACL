@@ -3,6 +3,7 @@
 # Usage (from the project folder): sh tests/e2e/run.sh
 export DATABASE_URL=postgresql://x:y@h/db DIRECT_URL=postgresql://x:y@h/db SESSION_SECRET=testsecret
 export NODE_OPTIONS="--require $(pwd)/tests/e2e/fakedb.cjs"
+node scripts/copy-wasm.mjs
 npx next build || exit 1
 npx next start -p 3100 >/dev/null 2>&1 &
 trap 'pkill -f "next start -p 3100" 2>/dev/null; pkill -f next-server 2>/dev/null' EXIT

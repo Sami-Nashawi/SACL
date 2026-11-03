@@ -6,10 +6,12 @@
     "dev": "next dev --experimental-https",
     "build": "next build",
     "start": "next start",
-    "postinstall": "prisma generate",
+    "postinstall": "node scripts/copy-wasm.mjs && prisma generate",
     "db:push": "prisma db push",
     "test": "vitest run",
-    "test:e2e": "sh tests/e2e/run.sh"
+    "test:e2e": "sh tests/e2e/run.sh",
+    "predev": "node scripts/copy-wasm.mjs",
+    "prebuild": "node scripts/copy-wasm.mjs"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",
@@ -32,5 +34,8 @@
     "prisma": "^6.19.3",
     "typescript": "^5.6.0",
     "vitest": "^5.0.3"
+  },
+  "optionalDependencies": {
+    "@mlightcad/libredwg-web": "^0.8.2"
   }
 }

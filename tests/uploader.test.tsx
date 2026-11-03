@@ -1,0 +1,82 @@
+// The upload screen, driven the way a person uses it: choose a sheet, see what it needs, pick the folder that holds the rest.
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react";
+import LayoutUploader from "@/components/LayoutUploader";
+
+vi.mock("@/lib/api", () => ({ apiFetch: vi.fn(async () => ({ ok: true, json: async () => ({ saved: 0 }) })) }));
+afterEach(cleanup);
+beforeAll(() => { // older test browsers lack File.text()
+  if (!File.prototype.text) File.prototype.text = function (this: Blob) { return new Promise<string>((res) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.readAsText(this); }); };
+});
+
+const pair = (code: number, value: string | number) => `${String(code).padStart(3)}\n${value}\n`;
+const poly = (layer: string, pts: [number, number][]) => pair(0, "LWPOLYLINE") + pair(8, layer) + pair(90, pts.length) + pair(70, 0) + pts.map(([x, y]) => pair(10, x) + pair(20, y)).join("");
+const block = (name: string, xref: string) => pair(0, "BLOCK") + pair(8, "0") + pair(2, name) + pair(70, 4) + pair(10, 0) + pair(20, 0) + pair(30, 0) + pair(3, name) + pair(1, xref) + pair(0, "ENDBLK") + pair(8, "0");
+const insert = (name: string) => pair(0, "INSERT") + pair(8, "0") + pair(2, name) + pair(10, 0) + pair(20, 0) + pair(30, 0);
+const dxf = (blocks: string, entities: string) => pair(0, "SECTION") + pair(2, "BLOCKS") + blocks + pair(0, "ENDSEC") + pair(0, "SECTION") + pair(2, "ENTITIES") + entities + pair(0, "ENDSEC") + pair(0, "EOF");
+const file = (name: string, text: string, rel = name) => Object.assign(new File([text], name, { lastModified: 1 }), { webkitRelativePath: rel });
+
+const FOLDER = "..\\Downloads\\C057\\200 UTILITIES";
+const SHEET = file("SHEET.dxf", dxf(["IRR", "ET"].map((n) => block(`XREF-CDM-E611-EXI-${n}_CD0`, `${FOLDER}\\XREF-CDM-E611-EXI-${n}_CD0.dwg`)).join(""),
+  ["IRR", "ET"].map((n) => insert(`XREF-CDM-E611-EXI-${n}_CD0`)).join("") + poly("RD_EDGE", [[358000, 2799000], [358100, 2799000]])));
+const IRR = file("XREF-CDM-E611-EXI-IRR_CD0.dxf", dxf("", poly("PIPE", [[358000, 2799050], [358200, 2799050]]) + poly("PIPE", [[358400, 2799050], [358600, 2799050]])), "project/200 UTILITIES/XREF-CDM-E611-EXI-IRR_CD0.dxf");
+// the Etisalat drawing itself links another drawing (links inside links)
+const ET = file("XREF-CDM-E611-EXI-ET_CD0.dxf", dxf(block("XREF-CDM-E611-EXI-DU_CD0", `x\\XREF-CDM-E611-EXI-DU_CD0.dwg`), insert("XREF-CDM-E611-EXI-DU_CD0") + ["a", "b", "c"].map((_, i) => poly("ET-DUCT", [[358000 + i * 300, 2799100], [358200 + i * 300, 2799100]])).join("")), "project/200 UTILITIES/XREF-CDM-E611-EXI-ET_CD0.dxf");
+const DU = file("XREF-CDM-E611-EXI-DU_CD0.dxf", dxf("", poly("DU-LINE", [[358000, 2799150], [358300, 2799150]])), "project/deeper/XREF-CDM-E611-EXI-DU_CD0.dxf");
+const JUNK = [file("notes.txt", "hello", "project/notes.txt"), file("UNRELATED.dxf", "this is not a dxf at all", "project/UNRELATED.dxf"), file("photo.dwg", "not a dwg", "project/photo.dwg")];
+
+const pick = (c: HTMLElement, sel: string, files: File[]) => { const input = c.querySelector(sel) as HTMLInputElement; Object.defineProperty(input, "files", { configurable: true, value: files }); act(() => { fireEvent.change(input); }); };
+const view = () => render(<LayoutUploader existing={[]} onSaved={() => {}} />);
+const text = (c: HTMLElement) => c.textContent ?? "";
+
+describe("sheet that links other drawings", () => {
+  it("choosing only the sheet shows its own lines and says exactly what is missing and where to look", async () => {
+    const { container } = view();
+    pick(container, 'input[type=file]:not([webkitdirectory])', [SHEET]);
+    await waitFor(() => expect(text(container)).toContain("needs 2 other drawings"));
+    expect(text(container)).toContain("XREF-CDM-E611-EXI-IRR_CD0.dwg");
+    expect(text(container)).toContain("XREF-CDM-E611-EXI-ET_CD0.dwg");
+    expect(text(container)).toContain("..\\Downloads\\C057\\200 UTILITIES"); // where the sheet expects them
+    expect(container.querySelector("input[webkitdirectory]")).not.toBeNull(); // the folder button is right there
+    await waitFor(() => expect(text(container)).toContain("1 lines in 1 kinds"));   // only the road edge from the sheet itself
+  });
+
+  it("picking the folder finds the linked drawings by name, even inside subfolders and links inside links, and ignores everything else", async () => {
+    const { container } = view();
+    pick(container, 'input[type=file]:not([webkitdirectory])', [SHEET]);
+    await waitFor(() => expect(text(container)).toContain("needs 2 other drawings"));
+    pick(container, "input[webkitdirectory]", [...JUNK, DU, ET, IRR]);                      // a messy folder: shuffled, with junk
+    await waitFor(() => expect(text(container)).toContain("Found and read all 3 linked drawings"), { timeout: 5000 });
+    expect(text(container)).not.toContain("This sheet needs");                                // nothing missing any more
+    expect(container.querySelector('[role=alert]')).toBeNull();                              // the junk files were never opened
+    await waitFor(() => expect(text(container)).toContain("7 lines in 4 kinds"));             // the sheet 1 + irrigation 2 + Etisalat 3 + du 1
+    const names = [...container.querySelectorAll(".layerhead input:not([type])")].map((i) => (i as HTMLInputElement).value);
+    expect(names.sort()).toEqual(["DU", "ET", "IRR", "SHEET"].sort());
+  });
+
+  it("says so clearly when the folder does not contain what the sheet needs", async () => {
+    const { container } = view();
+    pick(container, 'input[type=file]:not([webkitdirectory])', [SHEET]);
+    await waitFor(() => expect(text(container)).toContain("needs 2 other drawings"));
+    pick(container, "input[webkitdirectory]", JUNK);
+    await waitFor(() => expect(text(container)).toContain("None of the linked drawings are in that folder"));
+    expect(text(container)).toContain("needs 2 other drawings"); // still listed
+  });
+
+  it("a folder with only some of them reads those and keeps listing the rest", async () => {
+    const { container } = view();
+    pick(container, 'input[type=file]:not([webkitdirectory])', [SHEET]);
+    await waitFor(() => expect(text(container)).toContain("needs 2 other drawings"));
+    pick(container, "input[webkitdirectory]", [IRR]);
+    await waitFor(() => expect(text(container)).toContain("Found and read 1 linked drawings. 1 are still missing"));
+    expect(text(container)).toContain("needs 1 other drawing");
+    expect(text(container)).toContain("XREF-CDM-E611-EXI-ET_CD0.dwg");
+  });
+
+  it("a DWG that cannot be opened gives a plain message with the way out", async () => {
+    const { container } = view();
+    pick(container, 'input[type=file]:not([webkitdirectory])', [file("broken.dwg", "not really a dwg")]);
+    await waitFor(() => expect(container.querySelector("[role=alert]")?.textContent ?? "").toContain("broken.dwg: could not be opened here"));
+    expect(container.querySelector("[role=alert]")?.textContent).toContain("Save it as DXF");
+  });
+});
