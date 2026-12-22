@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { usePageTitle } from "@/lib/use-page-title";
+import Logo from "@/components/Logo";
 
 // Sign-in. The form is there instantly. In the background we check whether this is a brand-new install
 // (no accounts yet); if so the same screen turns into "create the first administrator".
@@ -36,9 +37,7 @@ export default function Login() {
   return (
     <main className="auth">
       <form className="authcard fade" onSubmit={submit}>
-        <div className="logo" aria-hidden="true">
-          <svg viewBox="0 0 64 64" width="28" height="28"><path d="M10 46 L26 30 L40 36 L54 16" fill="none" stroke="#fff" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" /></svg>
-        </div>
+        <div className="logo" aria-hidden="true"><Logo size={48} /></div>
         <div>
           <h1 className="title">{setup ? "Set up Cable Locator" : "Sign in"}</h1>
           <p className="note">{setup ? "Create the first administrator account." : "Use your company file number and password."}</p>

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import Logo from "@/components/Logo";
 
 // Loading, empty and error states shared by every screen, so nothing is ever plain "Loading..." text.
 export const Skeleton = ({ w = "100%", h = 16, r = 8 }: { w?: number | string; h?: number; r?: number }) =>
@@ -55,7 +56,7 @@ export function EmptyState({ title, text, action }: { title: string; text: strin
   return (
     <div className="card state fade">
       <span className="stateicon" aria-hidden="true">
-        <svg viewBox="0 0 64 64" width="26" height="26"><path d="M10 46 L26 30 L40 36 L54 16" fill="none" stroke="currentColor" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" /></svg>
+        <Logo size={30} />
       </span>
       <b>{title}</b>
       <p className="note">{text}</p>

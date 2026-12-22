@@ -4,7 +4,7 @@ import type { Line, Pt } from "@/lib/engine";
 import { CANVAS_H, CANVAS_W, fitView, gridToPixel, pixelToGrid, type View } from "@/lib/view";
 
 const FULL_CIRCLE = Math.PI * 2; // radians
-const COLORS = { cable: "#d9480f", you: "#0b63c5", ink: "#1b2a2f", accuracy: "rgba(11,99,197,.15)" };
+const COLORS = { cable: "#ffb020", you: "#2f9bff", ink: "#eef5f0", accuracy: "rgba(47,155,255,.18)" };
 
 type Props = {
   line: Line; position: Pt; nearest: Pt; accuracy: number;

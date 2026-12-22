@@ -17,7 +17,7 @@ header.app { position:sticky; top:0; z-index:10; scroll-margin-top:80px; display
   padding:calc(env(safe-area-inset-top) + 10px) max(16px, env(safe-area-inset-right)) 10px max(16px, env(safe-area-inset-left));
   background:color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter:blur(10px); border-bottom:1px solid var(--edge); }
 .brand { font-weight:800; letter-spacing:.01em; display:flex; align-items:center; gap:8px; }
-.brand::before { content:""; width:12px; height:12px; border-radius:3px; background:var(--cable); }
+
 
 /* layout: one column on a phone; two columns on a wide screen (arrow and numbers left, plan right) */
 main { max-width:1000px; margin:0 auto; display:grid; gap:12px; grid-template-columns:minmax(0,1fr);
@@ -128,7 +128,7 @@ input[type=search] { -webkit-appearance:none; }
 /* one column, full width: the wide-screen two-column main layout must not squeeze the sign-in card to the left */
 .auth { min-height:100dvh; max-width:none; display:grid; grid-template-columns:minmax(0,1fr); place-items:center; padding:24px 16px; }
 .authcard { width:min(420px,100%); background:var(--card); border:1px solid var(--edge); border-radius:20px; padding:28px 24px; display:grid; gap:16px; box-shadow:0 10px 36px rgba(0,0,0,.10); }
-.logo { width:48px; height:48px; border-radius:12px; background:var(--cable); display:grid; place-items:center; }
+.logo { width:48px; height:48px; display:grid; place-items:center; }
 .passrow { position:relative; display:block; }
 .passrow input { padding-right:78px; }
 .passrow .btn { position:absolute; right:4px; top:4px; min-height:40px; }
