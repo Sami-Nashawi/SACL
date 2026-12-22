@@ -10,7 +10,7 @@ export default function AppHeader({ title, back = false, right }: { title: strin
   return (
     <header className="app">
       <div className="appinner">
-        {back && <Link href="/" className="back" aria-label="Back to layouts">‹</Link>}
+        {back && <Link href="/" className="back" aria-label="Back to layouts"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"/></svg></Link>}
         <span className={`brand${back ? " title-ellipsis" : ""}`}><Logo size={30} />{title}</span>
         {right ?? <AccountMenu />}
       </div>

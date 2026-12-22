@@ -135,12 +135,13 @@ header.app {
 .brand svg { flex: none; border-radius: 7px; box-shadow: var(--shadow-sm); }
 .title-ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .back {
-  flex: none; width: var(--tap-sm); height: var(--tap-sm); margin-left: calc(-1 * var(--s2));
+  flex: none; width: 44px; height: 44px; margin-left: calc(-1 * var(--s2));
   display: inline-flex; align-items: center; justify-content: center;
-  font-size: 1.9rem; line-height: 1; color: var(--ink); text-decoration: none;
-  border-radius: var(--r-md); background: var(--card); border: 1px solid var(--edge);
+  color: var(--ink); text-decoration: none;
+  background: var(--card); border: 1px solid var(--edge); border-radius: var(--r-md);
   transition: background var(--t-fast), border-color var(--t-fast);
 }
+.back svg { display: block; }
 @media (hover: hover) { .back:hover { background: var(--card-2); border-color: var(--edge-strong); } }
 
 /* Page shell: one column on a phone. Desktop composition is in section 8. */
@@ -492,12 +493,12 @@ header .actions { margin: 0; }
 /* 404 / narrow standalone card: centred in the space under the header too. */
 main.narrow.centered { min-height: calc(100dvh - var(--header-h)); align-content: center; }
 .authcard {
-  width: min(440px, 100%); display: grid; gap: var(--s4);
+  width: min(440px, 100%); display: grid; gap: var(--s5);
   background: linear-gradient(180deg, var(--card-2), var(--card) 180px);
   border: 1px solid var(--edge-strong); border-radius: var(--r-lg);
-  padding: var(--s7) var(--s6); box-shadow: var(--shadow-lg);
+  padding: var(--s6); box-shadow: var(--shadow-lg);
 }
-.authbrand { display: grid; justify-items: center; gap: var(--s3); text-align: center; }
+.authbrand { display: grid; justify-items: center; gap: var(--s2); text-align: center; }
 .logo { width: 64px; height: 64px; display: grid; place-items: center; }
 .logo svg { border-radius: 15px; box-shadow: var(--shadow-md); }
 .authbrand .wordmark { font-size: 1.6rem; font-weight: 900; letter-spacing: .22em; text-indent: .22em; }

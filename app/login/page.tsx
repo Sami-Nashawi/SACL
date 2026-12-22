@@ -40,11 +40,10 @@ export default function Login() {
         <div className="authbrand">
           <div className="logo" aria-hidden="true"><Logo size={64} /></div>
           <span className="wordmark">SACL</span>
-          <span className="eyebrow">Sami Cable Locator</span>
         </div>
         <div>
           <h1 className="title">{setup ? "Set up Cable Locator" : "Sign in"}</h1>
-          <p className="note">{setup ? "Create the first administrator account." : "Use your company file number and password."}</p>
+          {setup && <p className="note">Create the first administrator account.</p>}
         </div>
         {setup && <label className="field">Full name
           <input value={name} autoComplete="name" onChange={(e) => setName(e.target.value)} required />
