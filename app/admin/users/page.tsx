@@ -80,9 +80,17 @@ export default function Users() {
       <AppHeader title="Manage" back />
       <main>
         <TopProgress active={res.refreshing && !!res.data} />
+        <div className="pagehead">
+          <span className="eyebrow">Administration</span>
+          <h1 className="pagetitle">Users</h1>
+          <p className="pagesub">Create accounts, change roles, disable people who leave, and reset passwords. People sign in with their file number.</p>
+        </div>
         <AdminTabs active="users" />
         <form className="card form" onSubmit={add}>
-          <h2 className="h2">Add a user</h2>
+          <div className="cardhead">
+            <h2 className="h2">Add a user</h2>
+            <p className="note">They sign in with the temporary password, then choose their own.</p>
+          </div>
           <label className="field">Full name<input value={name} onChange={(e) => setName(e.target.value)} required /></label>
           <label className="field">File number
             <input value={fileNumber} autoCapitalize="characters" spellCheck={false} placeholder="e.g. 10234" onChange={(e) => setFileNumber(e.target.value)} required />
@@ -104,25 +112,36 @@ export default function Users() {
           <button className={`btn primary${busy ? " busy" : ""}`} type="submit" disabled={busy}>Create account</button>
         </form>
         {msg && <p role={msg.ok ? "status" : "alert"} className={msg.ok ? "banner ok" : "alert"}>{msg.text}</p>}
-        <section className="list">
-          <h2 className="h2">People{res.data ? ` (${users.length})` : ""}</h2>
+        <section className="list cards">
+          <div className="sectionhead spanall">
+            <h2 className="h2">People</h2>
+            {res.data && <span className="count">{users.length} {users.length === 1 ? "person" : "people"} · {users.filter((u) => u.role === "ADMIN").length} admin · {users.filter((u) => u.role === "ENGINEER").length} engineer</span>}
+          </div>
           {!res.data && !res.error && <><ListSkeleton rows={3} /><SlowNote show={res.slow} /></>}
           {!res.data && res.error && <ErrorState message={res.error} onRetry={reload} />}
           {res.data && users.length === 0 && <EmptyState title="No users" text="Add the first person above." />}
           {users.map((u) => (
             <div key={u.id} className="item static">
-              <b>{u.name}{u.id === meId && " (you)"}</b>
-              <span className="meta">File no. {u.fileNumber}</span>
-              <span className="meta">
-                <span className="rolechip">{u.role === "ADMIN" ? "Administrator" : "Engineer"}</span>{" "}
-                {u.active ? (u.mustChangePassword ? "Has not signed in yet" : `Last sign-in ${when(u.lastLoginAt)}`) : <span className="off">Disabled</span>}
+              <span className="person">
+                <span className="avatar-lg" aria-hidden="true">{u.name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => Array.from(w)[0].toUpperCase()).join("") || "?"}</span>
+                <span className="who2">
+                  <b>{u.name}{u.id === meId && " (you)"}</b>
+                  <span className="meta">File no. {u.fileNumber}</span>
+                </span>
+              </span>
+              <span className="statusline">
+                <span className="rolechip">{u.role === "ADMIN" ? "Administrator" : "Engineer"}</span>
+                <span className={`dot${!u.active ? " off-dot" : u.mustChangePassword ? " wait-dot" : ""}`} aria-hidden="true" />
+                <span className="meta">
+                  {u.active ? (u.mustChangePassword ? "Has not signed in yet" : `Last sign-in ${when(u.lastLoginAt)}`) : <span className="off">Disabled</span>}
+                </span>
               </span>
               <span className="actions">
                 <button className="btn sm" onClick={() => edit(u)}>Edit</button>
                 <button className="btn sm" onClick={() => reset(u)}>Reset password</button>
                 {u.id !== meId && <>
                   <button className="btn sm" onClick={() => patch(u, { role: u.role === "ADMIN" ? "ENGINEER" : "ADMIN" }, u.role === "ADMIN" ? `${u.name} is now an engineer.` : `${u.name} is now an administrator. They must sign out and sign in again to see the admin pages.`)}>{u.role === "ADMIN" ? "Make engineer" : "Make admin"}</button>
-                  <button className={`btn sm ${u.active ? "danger" : ""}`} onClick={() => patch(u, { active: !u.active })}>{u.active ? "Disable" : "Enable"}</button>
+                  <span className="spacer" /><button className={`btn sm ${u.active ? "danger" : "ok"}`} onClick={() => patch(u, { active: !u.active })}>{u.active ? "Disable" : "Enable"}</button>
                 </>}
               </span>
             </div>

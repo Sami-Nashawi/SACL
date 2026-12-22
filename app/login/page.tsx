@@ -37,7 +37,11 @@ export default function Login() {
   return (
     <main className="auth">
       <form className="authcard fade" onSubmit={submit}>
-        <div className="logo" aria-hidden="true"><Logo size={48} /></div>
+        <div className="authbrand">
+          <div className="logo" aria-hidden="true"><Logo size={64} /></div>
+          <span className="wordmark">SACL</span>
+          <span className="eyebrow">Sami Cable Locator</span>
+        </div>
         <div>
           <h1 className="title">{setup ? "Set up Cable Locator" : "Sign in"}</h1>
           <p className="note">{setup ? "Create the first administrator account." : "Use your company file number and password."}</p>
@@ -62,6 +66,7 @@ export default function Login() {
         {setup && <p className="note">At least 8 characters.</p>}
         {error && <p role="alert" className="alert">{error}</p>}
         <button className={`btn primary${busy ? " busy" : ""}`} type="submit" disabled={busy}>{setup ? "Create account" : "Sign in"}</button>
+        <p className="authfoot">Utility locating from drawings · Guidance only — confirm before excavation</p>
       </form>
     </main>
   );

@@ -57,11 +57,19 @@ export default function Admin() {
       <AppHeader title="Manage" back />
       <main>
         <TopProgress active={res.refreshing && !!res.data} />
+        <div className="pagehead">
+          <span className="eyebrow">Administration</span>
+          <h1 className="pagetitle">Manage layouts</h1>
+          <p className="pagesub">Add layouts from drawings, then rename, recolour or delete what is saved. Changes apply to everyone.</p>
+        </div>
         <AdminTabs active="cables" />
         <LayoutUploader existing={layouts.map((l) => l.project).filter(Boolean)} onSaved={(project) => { forgetLayout(project); reload(); }} />
         <section className="list">
           {msg && <p role="alert" className="alert">{msg.text}</p>}
-          <h2 className="h2">Saved layouts{res.data ? ` (${layouts.length})` : ""}</h2>
+          <div className="sectionhead">
+            <h2 className="h2">Saved layouts</h2>
+            {res.data && <span className="count">{layouts.length} {layouts.length === 1 ? "layout" : "layouts"} · {cables.length} {cables.length === 1 ? "line" : "lines"}</span>}
+          </div>
           {!res.data && !res.error && <><ListSkeleton rows={2} /><SlowNote show={res.slow} /></>}
           {!res.data && res.error && <ErrorState message={res.error} onRetry={reload} />}
           {res.data && layouts.length === 0 && <EmptyState title="No layouts yet" text="Choose a drawing above to add your first layout." />}
@@ -70,11 +78,15 @@ export default function Admin() {
             const colors = layerColors(mine);
             return (
               <div key={l.key} className="item static">
-                <b>{l.name}</b>
-                <span className="meta">{l.lines} {l.lines === 1 ? "line" : "lines"} · {fmtLength(l.lengthM)} · zone {l.zone}</span>
+                <span className="rowhead"><b>{l.name}</b><span className="badge neutral">UTM zone {l.zone}</span></span>
+                <span className="meta">{l.lines} {l.lines === 1 ? "line" : "lines"} · {fmtLength(l.lengthM)} · {l.layers.length} {l.layers.length === 1 ? "kind" : "kinds"}</span>
+                <span className="chips static">
+                  {l.layers.map((x) => <span key={x.layer} className="chip"><span className="swatch" style={{ background: x.color }} />{x.layer || "Other"} <span className="meta">{x.count}</span></span>)}
+                </span>
                 <span className="actions">
-                  <Link className="btn sm" href={`/locate/${encodeURIComponent(l.key)}`}>Open</Link>
+                  <Link className="btn sm primary" href={`/locate/${encodeURIComponent(l.key)}`}>Open</Link>
                   {l.project && <button className="btn sm" onClick={() => renameLayout(l.project)}>Rename</button>}
+                  <span className="spacer" />
                   <button className="btn sm danger" onClick={() => deleteLayout(l.project, l.name)}>Delete</button>
                 </span>
                 <details className="sublist">

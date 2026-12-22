@@ -146,11 +146,17 @@ export default function LayoutUploader({ existing, onSaved }: { existing: string
 
   return (
     <section className="card form">
-      <h2 className="h2">Add a layout from drawings</h2>
-      <p className="note">Choose the sheet (DWG or DXF), or a ZIP package (AutoCAD eTransmit) containing the sheet and its linked drawings. If drawings are missing, the app will tell you which ones it needs.</p>
-      <label className={`btn primary${reading ? " busy" : ""}`}>{files.length ? "Add more files" : "Choose the sheet or drawings"}
-        <input type="file" accept=".dxf,.dwg,.zip" multiple hidden disabled={!!reading} onChange={(e) => { const list = Array.from(e.target.files ?? []); e.target.value = ""; addFiles(list); }} />
-      </label>
+      <div className="stephead">
+        <span className={`stepnum${files.length ? " done" : ""}`}>1</span>
+        <h2 className="h2">Add a layout from drawings</h2>
+      </div>
+      <div className="dropzone">
+        <p className="note">Choose the sheet (DWG or DXF), or a ZIP package (AutoCAD eTransmit) containing the sheet and its linked drawings. If drawings are missing, the app will tell you which ones it needs.</p>
+        <label className={`btn primary${reading ? " busy" : ""}`}>{files.length ? "Add more files" : "Choose the sheet or drawings"}
+          <input type="file" accept=".dxf,.dwg,.zip" multiple hidden disabled={!!reading} onChange={(e) => { const list = Array.from(e.target.files ?? []); e.target.value = ""; addFiles(list); }} />
+        </label>
+        <p className="note">DWG · DXF · ZIP (eTransmit)</p>
+      </div>
       {reading && <p className="note fade" role="status">{reading}</p>}
       {problems.map((t, i) => <p key={i} role="alert" className="alert">{t}</p>)}
 
@@ -196,6 +202,11 @@ export default function LayoutUploader({ existing, onSaved }: { existing: string
 
       {rows.length > 0 && (
         <>
+          <div className="stephead">
+            <span className="stepnum">2</span>
+            <h2 className="h2">Review the lines</h2>
+            <span className="count">{chosen.length} of {rows.length} selected</span>
+          </div>
           <div className="row">
             <label className="field">Layout name
               <input list="layout-names" value={layout} onChange={(e) => setLayout(e.target.value)} placeholder="e.g. Al Tallah Road" />
@@ -235,9 +246,15 @@ export default function LayoutUploader({ existing, onSaved }: { existing: string
               ))}
             </div>
           ))}
-          <button className={`btn primary${busy ? " busy" : ""}`} disabled={busy || !layout.trim() || !chosen.length || chosen.some((r) => !r.name.trim())} onClick={save}>
-            {busy ? "Saving…" : `Save ${chosen.length} line${chosen.length === 1 ? "" : "s"}`}
-          </button>
+          <div className="savebar">
+            <span className="summary">
+              <span className="stepnum sm">3</span>
+              {layout.trim() ? `Into “${layout.trim()}”` : "Name the layout above"} · {chosen.length} selected
+            </span>
+            <button className={`btn primary${busy ? " busy" : ""}`} disabled={busy || !layout.trim() || !chosen.length || chosen.some((r) => !r.name.trim())} onClick={save}>
+              {busy ? "Saving…" : `Save ${chosen.length} line${chosen.length === 1 ? "" : "s"}`}
+            </button>
+          </div>
         </>
       )}
       {msg && <p role={msg.ok ? "status" : "alert"} className={msg.ok ? "banner ok" : "alert"}>{msg.text}</p>}

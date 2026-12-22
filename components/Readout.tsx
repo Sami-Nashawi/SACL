@@ -20,7 +20,8 @@ export function Details({ g, zone, start, here, accuracy, weakFix }: Props) {
   const a = toLatLon(zone, start.e, start.n);
   const b = toLatLon(zone, here.e, here.n);
   return (
-    <section className="card details" aria-live="polite">
+    <section className="card details details-card" aria-live="polite">
+      <div className="sectionhead"><h2 className="h2">Position</h2><span className="count">UTM zone {zone}</span></div>
       <div className="stats">
         <div className="stat"><b>{g.chainage.toFixed(0)} m</b><span>From start</span></div>
         <div className="stat"><b>{g.remaining.toFixed(0)} m</b><span>To end</span></div>
@@ -36,7 +37,7 @@ export function Details({ g, zone, start, here, accuracy, weakFix }: Props) {
         Check on map: <a href={mapsLink(a.lat, a.lon)} target="_blank" rel="noreferrer">Cable start</a>
         {" · "}<a href={mapsLink(b.lat, b.lon)} target="_blank" rel="noreferrer">Current position</a>
       </p>
-      <p className="note">Guidance only. Confirm with an EM cable locator before any excavation.</p>
+      <p className="safetyline">Guidance only. Confirm with an EM cable locator before any excavation.</p>
     </section>
   );
 }

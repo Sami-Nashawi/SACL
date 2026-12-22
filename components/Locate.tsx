@@ -112,7 +112,15 @@ export default function Locate({ title, lines, zone, offline, testStart }: Props
           {offline && <p className="banner warn">Offline copy saved on this device.</p>}
         </div>
         <section className="ctl">
-          <LayerChips lines={lines} hidden={hidden} onToggle={toggleLayer} />
+          {allKinds.length > 1 && (
+            <div className="kindbar">
+              <div className="kindbar-head">
+                <span className="eyebrow">Utilities</span>
+                <span className="count">{allKinds.length - hidden.length} of {allKinds.length} shown</span>
+              </div>
+              <LayerChips lines={lines} hidden={hidden} onToggle={toggleLayer} />
+            </div>
+          )}
           <Controls forward={forward} onForward={setForward} live={live} onLive={setLive} simAccuracy={simAccuracy} onSimAccuracy={setSimAccuracy} />
         </section>
         {target ? (
@@ -141,10 +149,14 @@ export default function Locate({ title, lines, zone, offline, testStart }: Props
                 <button className="btn sm" onClick={() => setPinned(next.id)}>Go to it</button>
               </div>
             )}
-            {follow && <p className="note">Walking {forward ? "start to end" : "end to start"}. Flips by itself if you turn around.</p>}
+            {follow && !waiting && <p className="herofoot">Walking {forward ? "start to end" : "end to start"}. Flips by itself if you turn around.</p>}
           </section>
-        ) : <section className="card"><p className="note">All kinds of lines are hidden. Turn one back on above.</p></section>}
+        ) : <section className="card hero-empty"><p className="note">All kinds of lines are hidden. Turn one back on above.</p></section>}
         <section className="card plan">
+          <div className="planbar">
+            <span className="eyebrow">Map</span>
+            <span className="count">{visible.length} {visible.length === 1 ? "line" : "lines"} shown</span>
+          </div>
           <MapView lines={visible} targetId={targetKey} zone={zone} position={waiting ? null : position} nearest={g.nearest} accuracy={accuracy}
             interactive={!live} onPick={setSimPos} onSelect={setPinned} fitKey={title} />
           <p className="note">{live ? "Tap a line on the map to lock onto it." : "Test mode: tap the map to move your position."}</p>

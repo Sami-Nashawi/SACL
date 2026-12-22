@@ -35,9 +35,27 @@ export default function Account() {
     <>
       <AppHeader title="Account" back={!user?.mustChangePassword} />
       <main className="narrow">
-        {user && <section className="card fade"><b>{user.name}</b><p className="meta">File no. {user.fileNumber} · {user.role === "admin" ? "Administrator" : "Engineer"}</p></section>}
+        <div className="pagehead">
+          <span className="eyebrow">Your account</span>
+          <h1 className="pagetitle">Account</h1>
+        </div>
+        {user && (
+          <section className="card fade">
+            <span className="person">
+              <span className="avatar-lg" aria-hidden="true">{user.name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => Array.from(w)[0].toUpperCase()).join("") || "?"}</span>
+              <span className="who2">
+                <b>{user.name}</b>
+                <span className="meta">File no. {user.fileNumber}</span>
+              </span>
+              <span className="rolechip">{user.role === "admin" ? "Administrator" : "Engineer"}</span>
+            </span>
+          </section>
+        )}
         <form className="card form" onSubmit={submit}>
-          <h2 className="h2">Change password</h2>
+          <div className="cardhead">
+            <h2 className="h2">Change password</h2>
+            <p className="note">Use at least 8 characters. You stay signed in on this device.</p>
+          </div>
           {user?.mustChangePassword && <p className="banner warn">An administrator set a temporary password for you. Choose your own to continue.</p>}
           <label className="field">{user?.mustChangePassword ? "Temporary password" : "Current password"}
             <input type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} required />

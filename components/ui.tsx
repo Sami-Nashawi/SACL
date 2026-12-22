@@ -23,9 +23,11 @@ export function LocateSkeleton({ title }: { title?: string }) {
   return (
     <>
       <header className="app">
-        <span className="back" aria-hidden="true">‹</span>
-        {title ? <span className="brand title-ellipsis">{title}</span> : <Skeleton w="45%" h={20} />}
-        <Skeleton w={96} h={30} r={999} />
+        <div className="appinner">
+          <span className="back" aria-hidden="true">‹</span>
+          {title ? <span className="brand title-ellipsis"><Logo size={30} />{title}</span> : <Skeleton w="45%" h={20} />}
+          <Skeleton w={110} h={34} r={999} />
+        </div>
       </header>
       <main role="status" aria-label="Loading layout">
         <section className="card hero"><Skeleton w="50%" h={20} /><Skeleton w={200} h={200} r={999} /><Skeleton w="40%" h={44} /></section>

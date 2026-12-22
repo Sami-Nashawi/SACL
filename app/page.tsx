@@ -43,18 +43,40 @@ export default function Home() {
     return me ? list.sort((a, b) => a.away! - b.away!) : list;
   }, [res.data, query, me]);
 
+  const all = groupLayouts(res.data?.cables ?? []);
+  const totalLines = all.reduce((n, l) => n + l.lines, 0);
+  const totalLength = all.reduce((n, l) => n + l.lengthM, 0);
+
   return (
     <>
       <TopProgress active={res.refreshing && !!res.data} />
       <AppHeader title="Cable Locator" />
       <main>
-        <section className="ctl">
+        <div className="pagehead">
+          <span className="eyebrow">SACL · Sami Cable Locator</span>
+          <h1 className="pagetitle">Layouts</h1>
+          <p className="pagesub">Pick a layout to start locating its utilities on site. Search by layout or line name, or sort by the nearest to where you stand.</p>
+        </div>
+        {res.data && all.length > 0 && (
+          <section className="stats" aria-label="Summary">
+            <div className="stat accent"><b>{all.length}</b><span>{all.length === 1 ? "Layout" : "Layouts"}</span></div>
+            <div className="stat"><b>{totalLines}</b><span>{totalLines === 1 ? "Line" : "Lines"}</span></div>
+            <div className="stat"><b>{fmtLength(totalLength)}</b><span>Total length</span></div>
+          </section>
+        )}
+        <section className="toolbar">
           <input type="search" placeholder="Search layouts or lines" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search layouts or lines" />
           <button className={`btn${locating ? " busy" : ""}`} onClick={nearest} disabled={locating}>{me ? "Sorted by nearest. Refresh" : "Nearest to me"}</button>
           {gpsError && <p role="alert" className="alert">{gpsError} <button type="button" className="btn sm" onClick={() => setGpsError("")}>Dismiss</button></p>}
           {res.data?.offline && <p className="banner warn">No connection. Showing the layouts saved on this device.</p>}
         </section>
-        <section className="list">
+        {res.data && all.length > 0 && (
+          <div className="sectionhead">
+            <h2 className="h2">{query.trim() ? "Search results" : me ? "Nearest first" : "All layouts"}</h2>
+            <span className="count">{rows.length} of {all.length}</span>
+          </div>
+        )}
+        <section className="list cards">
           {!res.data && !res.error && <><ListSkeleton /><SlowNote show={res.slow} /></>}
           {!res.data && res.error && <ErrorState message={res.error} onRetry={res.reload} />}
           {res.data && res.data.cables.length === 0 && (
@@ -64,15 +86,21 @@ export default function Home() {
           {res.data && res.data.cables.length > 0 && rows.length === 0 && <p className="note">Nothing matches "{query}".</p>}
           {rows.map(({ l, away }) => (
             <Link key={l.key} href={`/locate/${encodeURIComponent(l.key)}`} className="item fade">
-              <b>{l.name}</b>
-              <span className="meta">{l.lines} {l.lines === 1 ? "line" : "lines"} · {fmtLength(l.lengthM)}{away !== null && ` · about ${fmtLength(away)} from you`}</span>
+              <span className="rowhead"><b>{l.name}</b><span className="chev" aria-hidden="true">›</span></span>
+              <span className="meta">{l.lines} {l.lines === 1 ? "line" : "lines"} · {fmtLength(l.lengthM)} · {l.layers.length} {l.layers.length === 1 ? "kind" : "kinds"}</span>
+              {away !== null && <span className="badge neutral">About {fmtLength(away)} from you</span>}
               <span className="chips static">
                 {l.layers.map((x) => <span key={x.layer} className="chip"><span className="swatch" style={{ background: x.color }} />{x.layer || "Other"} <span className="meta">{x.count}</span></span>)}
               </span>
               {typeof window !== "undefined" && isSavedLayout(l.project) && <span className="badge">Saved on this device</span>}
             </Link>
           ))}
-          {res.data && (!query.trim() || "demo layout practise practice".includes(query.trim().toLowerCase())) && <Link href="/locate/demo" className="item muted"><b>Demo layout</b><span className="meta">Three separate lines to practise with, no site visit needed</span></Link>}
+          {res.data && (!query.trim() || "demo layout practise practice".includes(query.trim().toLowerCase())) && (
+            <Link href="/locate/demo" className="item muted">
+              <span className="rowhead"><b>Demo layout</b><span className="badge neutral">Practice</span><span className="chev" aria-hidden="true">›</span></span>
+              <span className="meta">Three separate lines to practise with, no site visit needed</span>
+            </Link>
+          )}
         </section>
       </main>
     </>
