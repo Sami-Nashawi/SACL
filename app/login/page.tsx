@@ -1,10 +1,11 @@
 "use client";
 import { useEffect, useState } from "react";
+import { usePageTitle } from "@/lib/use-page-title";
 
 // Sign-in. The form is there instantly. In the background we check whether this is a brand-new install
 // (no accounts yet); if so the same screen turns into "create the first administrator".
 export default function Login() {
-  useEffect(() => { document.title = "Sign in · Cable Locator"; }, []);
+  usePageTitle("Sign in");
   const [setup, setSetup] = useState(false);
   const [name, setName] = useState("");
   const [fileNumber, setFileNumber] = useState("");

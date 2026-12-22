@@ -1,8 +1,8 @@
 "use client";
 import { useMemo } from "react";
+import { fmtDistance } from "@/lib/format";
 import type { Line } from "@/lib/engine";
 
-const fmt = (m: number) => (m < 10 ? m.toFixed(1) : m.toFixed(0));
 
 // One chip per kind of line (ETC, IRR, PW ...). Tap to hide or show it on the map and in detection.
 export function LayerChips({ lines, hidden, onToggle }: { lines: Line[]; hidden: string[]; onToggle: (layer: string) => void }) {
@@ -34,12 +34,12 @@ export function NearbyLines({ others, onLock }: { others: Other[]; onLock: (id: 
   return (
     <section className="card details">
       <h2 className="h2">Other lines nearby</h2>
-      {others[0].d <= 5 && <p className="banner warn">{others[0].name} is also very close ({fmt(others[0].d)} m). Check both before digging.</p>}
+      {others[0].d <= 5 && <p className="banner warn">{others[0].name} is also very close ({fmtDistance(others[0].d)} m). Check both before digging.</p>}
       {others.map((o) => (
         <button key={o.id} className="nearrow" onClick={() => onLock(o.id)}>
           <span className="swatch" style={{ background: o.color }} />
           <b>{o.name}</b>
-          <span className="meta">{o.layer && o.layer !== o.name ? `${o.layer} · ` : ""}{fmt(o.d)} m</span>
+          <span className="meta">{o.layer && o.layer !== o.name ? `${o.layer} · ` : ""}{fmtDistance(o.d)} m</span>
           <span className="meta">Lock</span>
         </button>
       ))}

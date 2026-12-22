@@ -1,13 +1,14 @@
 "use client";
 import Link from "next/link";
+import { usePageTitle } from "@/lib/use-page-title";
 import { useEffect, useState } from "react";
-import AccountMenu from "@/components/AccountMenu";
+import AppHeader from "@/components/AppHeader";
 import { useSession } from "@/components/SessionProvider";
 import { apiFetch, friendlyError } from "@/lib/api";
 
 // Your account: who you are, and change your password.
 export default function Account() {
-  useEffect(() => { document.title = "Account · Cable Locator"; }, []);
+  usePageTitle("Account");
   const { user } = useSession();
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
@@ -32,11 +33,7 @@ export default function Account() {
 
   return (
     <>
-      <header className="app">
-        {user?.mustChangePassword ? <span className="back" /> : <Link href="/" className="back" aria-label="Back to layouts">‹</Link>}
-        <span className="brand title-ellipsis">Account</span>
-        <AccountMenu />
-      </header>
+      <AppHeader title="Account" back={!user?.mustChangePassword} />
       <main className="narrow">
         {user && <section className="card fade"><b>{user.name}</b><p className="meta">File no. {user.fileNumber} · {user.role === "admin" ? "Administrator" : "Engineer"}</p></section>}
         <form className="card form" onSubmit={submit}>

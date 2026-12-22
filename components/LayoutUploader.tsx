@@ -1,16 +1,16 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
+import { fmtLength } from "@/lib/format";
 import PlanPreview from "@/components/PlanPreview";
 import { analyze, fileKey, pickFromFolder, type SourceFile } from "@/lib/drawing";
 import { readDxf } from "@/lib/dxf";
 import { autoGroupMode, groupLines, type GroupMode } from "@/lib/grouping";
-import { orderAlong, partName } from "@/lib/order";
+import { partName } from "@/lib/order";
+import { buildRows, type Meta, type Row } from "@/lib/upload-rows";
+import { drawingsFromZip } from "@/lib/zip";
 import { measure } from "@/lib/cable-types";
 import { apiFetch } from "@/lib/api";
 
-type Row = { include: boolean; name: string; src: string; points: [number, number][]; n: number; total: number; custom: boolean };
-type Meta = Record<string, { label: string; color: string }>; // per kind of line: its name and colour
-const fmt = (m: number) => (m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(2)} km`);
 const stem = (name: string) => name.replace(/\.(dwg|dxf)$/i, "");
 
 // Adds a layout from drawings. Choose a sheet together with the drawings it links to (DWG or DXF): they are matched by file name
@@ -38,14 +38,8 @@ export default function LayoutUploader({ existing, onSaved }: { existing: string
   // Build the list of lines to review, one kind per group. Non-utility layers (road edges, text...)
   // start unticked so they are not saved as utilities by accident.
   useEffect(() => {
-    const groups = groupLines(analysis.lines, groupBy);
-    setMeta(Object.fromEntries(groups.map((g) => [g.key, { label: g.label, color: g.color }])));
-    // Lines of one kind are numbered along the road, not in drawing order: "part 1" is at one end, the last part at the other.
-    setRows(groups.flatMap((g) => {
-      const ordered = orderAlong(g.items.map((it) => it.line));
-      const includeOf = new Map(g.items.map((it) => [it.line, it.include]));
-      return ordered.map((l, i): Row => ({ include: includeOf.get(l) ?? true, name: partName(g.label, i + 1, ordered.length), src: g.key, n: i + 1, total: ordered.length, custom: false, points: l.pts.map((p): [number, number] => [p.e, p.n]) }));
-    }));
+    const built = buildRows(groupLines(analysis.lines, groupBy));
+    setMeta(built.meta); setRows(built.rows);
     setSelected(null); setOpen({});
     if (files.length) setLayout((cur) => cur || stem((analysis.files.find((f) => f.role === "sheet") ?? analysis.files[0]).name));
   }, [analysis, groupBy]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -65,12 +59,25 @@ export default function LayoutUploader({ existing, onSaved }: { existing: string
     if (!list.length) return;
     setMsg(null);
     const bad: string[] = [], added: SourceFile[] = [];
+    // A ZIP (AutoCAD eTransmit package) is unpacked here: every drawing inside is read and
+    // matched to the sheet by name, exactly as if the files had been chosen one by one.
+    const expanded: File[] = [];
     for (const f of list) {
+      if (!/\.zip$/i.test(f.name)) { expanded.push(f); continue; }
+      setReading(`Opening ${f.name}…`);
+      try {
+        const entries = await drawingsFromZip(await f.arrayBuffer());
+        if (!entries.length) bad.push(`${f.name}: no DWG or DXF drawings inside this ZIP.`);
+        for (const e of entries) expanded.push(new File([e.data], e.name));
+      } catch { bad.push(`${f.name}: could not open this ZIP.`); }
+    }
+    for (const f of expanded) {
       setReading(`Reading ${f.name}…${/\.dwg$/i.test(f.name) ? " A DWG can take several seconds, and the first one downloads a 10 MB reader." : ""}`);
       await new Promise((r) => setTimeout(r, 30)); // let the screen show the message before the heavy work starts
       try { added.push(await readOne(f)); } catch (e) { bad.push(failure(f, e)); }
     }
     setReading(""); setProblems(bad);
+    if (expanded.length && !added.length && !bad.length) bad.push("No drawings could be read from those files.");
     setFiles((cur) => merge(cur, added));
   };
 
@@ -117,6 +124,11 @@ export default function LayoutUploader({ existing, onSaved }: { existing: string
   const count = (src: string) => rows.filter((r) => r.src === src).length;
 
   const save = async () => {
+    // Hard stop against the classic mistake: saving a sheet whose linked drawings were never
+    // added, which silently stores only the sheet's own few lines.
+    if (analysis.missing.length > 0 && !confirm(
+      `${analysis.missing.length} linked drawing${analysis.missing.length > 1 ? "s are" : " is"} still missing.\n\n` +
+      `Only ${chosen.length} line${chosen.length === 1 ? "" : "s"} will be saved. The utilities inside the missing drawings will NOT be in this layout.\n\nSave anyway?`)) return;
     setBusy(true); setMsg(null);
     const res = await apiFetch("/api/cables", { method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ project: layout, zone, cables: chosen.map((r) => ({ name: r.name, layer: meta[r.src].label, color: meta[r.src].color, points: r.points })) }) }).catch(() => null);
@@ -135,9 +147,9 @@ export default function LayoutUploader({ existing, onSaved }: { existing: string
   return (
     <section className="card form">
       <h2 className="h2">Add a layout from drawings</h2>
-      <p className="note">Choose the sheet (DWG or DXF). If it links other drawings, the app will tell you which ones it needs and where to look.</p>
+      <p className="note">Choose the sheet (DWG or DXF), or a ZIP package (AutoCAD eTransmit) containing the sheet and its linked drawings. If drawings are missing, the app will tell you which ones it needs.</p>
       <label className={`btn primary${reading ? " busy" : ""}`}>{files.length ? "Add more files" : "Choose the sheet or drawings"}
-        <input type="file" accept=".dxf,.dwg" multiple hidden disabled={!!reading} onChange={(e) => { const list = Array.from(e.target.files ?? []); e.target.value = ""; addFiles(list); }} />
+        <input type="file" accept=".dxf,.dwg,.zip" multiple hidden disabled={!!reading} onChange={(e) => { const list = Array.from(e.target.files ?? []); e.target.value = ""; addFiles(list); }} />
       </label>
       {reading && <p className="note fade" role="status">{reading}</p>}
       {problems.map((t, i) => <p key={i} role="alert" className="alert">{t}</p>)}
@@ -165,12 +177,12 @@ export default function LayoutUploader({ existing, onSaved }: { existing: string
               <input type="file" multiple hidden disabled={!!reading} {...({ webkitdirectory: "" } as object)} onChange={(e) => { const list = Array.from(e.target.files ?? []); e.target.value = ""; scanFolder(list); }} />
             </label>
             <label className="btn">Choose the files
-              <input type="file" accept=".dxf,.dwg" multiple hidden disabled={!!reading} onChange={(e) => { const list = Array.from(e.target.files ?? []); e.target.value = ""; addFiles(list); }} />
+              <input type="file" accept=".dxf,.dwg,.zip" multiple hidden disabled={!!reading} onChange={(e) => { const list = Array.from(e.target.files ?? []); e.target.value = ""; addFiles(list); }} />
             </label>
           </div>
           <p className="note">Folder picking works in Chrome and Edge on a computer. It also looks inside subfolders and reads only the files that are needed. Names to look for:</p>
           <ul>{analysis.missing.slice(0, 16).map((m) => <li key={m.name}>{m.wanted}</li>)}{analysis.missing.length > 16 && <li>and {analysis.missing.length - 16} more</li>}</ul>
-          You can also continue without them.
+          <b>Warning:</b> saving now saves only the lines above — the utilities inside the missing drawings will NOT be in the layout.
         </div>
       )}
       {strays.length > 0 && <p className="note">Not linked from the sheet, so read on their own: {strays.join(", ")}.</p>}
@@ -218,7 +230,7 @@ export default function LayoutUploader({ existing, onSaved }: { existing: string
                 <div key={i} className={`cablerow${selected === i ? " selected" : ""}`} onClick={() => setSelected(i)}>
                   <input type="checkbox" checked={r.include} aria-label={`Include ${r.name}`} onChange={(e) => update(i, { include: e.target.checked })} />
                   <input value={r.name} onChange={(e) => update(i, { name: e.target.value, custom: true })} onFocus={() => setSelected(i)} aria-label="Line name" />
-                  <span className="meta">{fmt(measure(r.points).lengthM)}</span>
+                  <span className="meta">{fmtLength(measure(r.points).lengthM)}</span>
                 </div>
               ))}
             </div>

@@ -1,7 +1,8 @@
 "use client";
 import Link from "next/link";
+import { usePageTitle } from "@/lib/use-page-title";
 import { useEffect, useState } from "react";
-import AccountMenu from "@/components/AccountMenu";
+import AppHeader from "@/components/AppHeader";
 import AdminTabs from "@/components/AdminTabs";
 import { apiFetch } from "@/lib/api";
 import { useResource } from "@/lib/use-resource";
@@ -18,7 +19,7 @@ const when = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(und
 
 // Admin: create accounts, change roles, disable people who leave, reset passwords.
 export default function Users() {
-  useEffect(() => { document.title = "Users · Cable Locator"; }, []);
+  usePageTitle("Users");
   const [name, setName] = useState("");
   const [fileNumber, setFileNumber] = useState("");
   const [role, setRole] = useState<"ENGINEER" | "ADMIN">("ENGINEER");
@@ -76,11 +77,7 @@ export default function Users() {
 
   return (
     <>
-      <header className="app">
-        <Link href="/" className="back" aria-label="Back to cables">‹</Link>
-        <span className="brand title-ellipsis">Manage</span>
-        <AccountMenu />
-      </header>
+      <AppHeader title="Manage" back />
       <main>
         <TopProgress active={res.refreshing && !!res.data} />
         <AdminTabs active="users" />

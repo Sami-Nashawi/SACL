@@ -1,5 +1,7 @@
 "use client";
 import Link from "next/link";
+import { usePageTitle } from "@/lib/use-page-title";
+import AppHeader from "@/components/AppHeader";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { guide, nearestDistance, type Line, type Pt } from "@/lib/engine";
 import { useGps } from "@/lib/gps";
@@ -36,7 +38,7 @@ export default function Locate({ title, lines, zone, offline, testStart }: Props
   const [hidden, setHidden] = useState<string[]>([]);
   const [pinned, setPinned] = useState<string | null>(null);
   const [targetId, setTargetId] = useState<string | null>(null);
-  useEffect(() => { document.title = `${title} · Cable Locator`; }, [title]);
+  usePageTitle(title);
 
   // Where "you" are: the live GPS fix if we have one, otherwise the simulated dot.
   const gps = useGps(zone, live);
@@ -99,13 +101,11 @@ export default function Locate({ title, lines, zone, offline, testStart }: Props
 
   return (
     <>
-      <header className="app">
-        <Link href="/" className="back" aria-label="Back to layouts">‹</Link>
-        <span className="brand title-ellipsis">{title}</span>
+      <AppHeader title={title} back right={
         <span className={`pill ${live && (waiting || accuracy > 5) ? "warn" : ""}`}>
           {!live ? "Test mode" : waiting ? "Waiting for GPS" : `GPS ±${accuracy.toFixed(0)} m`}
         </span>
-      </header>
+      } />
       <main className="locate">
         <div className="alerts">
           {live && gps.error && <p role="alert" className="alert">{gps.error}</p>}

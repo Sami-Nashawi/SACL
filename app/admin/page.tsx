@@ -1,7 +1,9 @@
 "use client";
 import Link from "next/link";
+import { usePageTitle } from "@/lib/use-page-title";
+import { fmtLength } from "@/lib/format";
 import { useEffect, useMemo, useRef, useState } from "react";
-import AccountMenu from "@/components/AccountMenu";
+import AppHeader from "@/components/AppHeader";
 import AdminTabs from "@/components/AdminTabs";
 import LayoutUploader from "@/components/LayoutUploader";
 import { apiFetch } from "@/lib/api";
@@ -10,13 +12,12 @@ import { useResource } from "@/lib/use-resource";
 import { EmptyState, ErrorState, ListSkeleton, SlowNote, TopProgress } from "@/components/ui";
 import { groupLayouts, layerColors, type CableSummary } from "@/lib/cable-types";
 
-const fmt = (m: number) => (m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(2)} km`);
 const errorOf = async (res: Response | null, fallback: string) =>
   res ? (((await res.json().catch(() => ({}))) as { error?: string }).error ?? fallback) : "No connection. Try again.";
 
 // Admin: add layouts from drawings (see LayoutUploader), and manage saved layouts.
 export default function Admin() {
-  useEffect(() => { document.title = "Manage layouts · Cable Locator"; }, []);
+  usePageTitle("Manage layouts");
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const timers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
 
@@ -53,11 +54,7 @@ export default function Admin() {
 
   return (
     <>
-      <header className="app">
-        <Link href="/" className="back" aria-label="Back to layouts">‹</Link>
-        <span className="brand title-ellipsis">Manage</span>
-        <AccountMenu />
-      </header>
+      <AppHeader title="Manage" back />
       <main>
         <TopProgress active={res.refreshing && !!res.data} />
         <AdminTabs active="cables" />
@@ -74,7 +71,7 @@ export default function Admin() {
             return (
               <div key={l.key} className="item static">
                 <b>{l.name}</b>
-                <span className="meta">{l.lines} {l.lines === 1 ? "line" : "lines"} · {fmt(l.lengthM)} · zone {l.zone}</span>
+                <span className="meta">{l.lines} {l.lines === 1 ? "line" : "lines"} · {fmtLength(l.lengthM)} · zone {l.zone}</span>
                 <span className="actions">
                   <Link className="btn sm" href={`/locate/${encodeURIComponent(l.key)}`}>Open</Link>
                   {l.project && <button className="btn sm" onClick={() => renameLayout(l.project)}>Rename</button>}
@@ -91,7 +88,7 @@ export default function Admin() {
                   {mine.map((c) => (
                     <div key={c.id} className="cablerow lines">
                       <span className="swatch" style={{ background: c.color || colors.get(c.layer) }} />
-                      <span>{c.name} <span className="meta">{fmt(c.lengthM)}</span></span>
+                      <span>{c.name} <span className="meta">{fmtLength(c.lengthM)}</span></span>
                       <span className="actions">
                         <button className="btn sm" onClick={() => renameLine(c)}>Rename</button>
                         <button className="btn sm danger" onClick={() => deleteLine(c)}>Delete</button>

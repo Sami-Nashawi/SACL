@@ -1,7 +1,9 @@
 "use client";
 import Link from "next/link";
+import { usePageTitle } from "@/lib/use-page-title";
+import { fmtLength } from "@/lib/format";
 import { useEffect, useMemo, useState } from "react";
-import AccountMenu from "@/components/AccountMenu";
+import AppHeader from "@/components/AppHeader";
 import { EmptyState, ErrorState, ListSkeleton, SlowNote, TopProgress } from "@/components/ui";
 import { cachedList, fetchList, isSavedLayout } from "@/lib/cables-client";
 import { fromLatLon } from "@/lib/geo";
@@ -9,12 +11,11 @@ import { groupLayouts } from "@/lib/cable-types";
 import { useResource } from "@/lib/use-resource";
 import { useSession } from "@/components/SessionProvider";
 
-const fmt = (m: number) => (m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(1)} km`);
 
 // Start screen: pick a layout (one drawing with all its lines). Search, or sort by the nearest to where you stand.
 // The list shows instantly from the copy saved on this device and refreshes quietly in the background.
 export default function Home() {
-  useEffect(() => { document.title = "Layouts · Cable Locator"; }, []);
+  usePageTitle("Layouts");
   const res = useResource(fetchList, cachedList);
   const { user } = useSession();
   const [query, setQuery] = useState("");
@@ -45,10 +46,7 @@ export default function Home() {
   return (
     <>
       <TopProgress active={res.refreshing && !!res.data} />
-      <header className="app">
-        <span className="brand">Cable Locator</span>
-        <AccountMenu />
-      </header>
+      <AppHeader title="Cable Locator" />
       <main>
         <section className="ctl">
           <input type="search" placeholder="Search layouts or lines" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search layouts or lines" />
@@ -67,7 +65,7 @@ export default function Home() {
           {rows.map(({ l, away }) => (
             <Link key={l.key} href={`/locate/${encodeURIComponent(l.key)}`} className="item fade">
               <b>{l.name}</b>
-              <span className="meta">{l.lines} {l.lines === 1 ? "line" : "lines"} · {fmt(l.lengthM)}{away !== null && ` · about ${fmt(away)} from you`}</span>
+              <span className="meta">{l.lines} {l.lines === 1 ? "line" : "lines"} · {fmtLength(l.lengthM)}{away !== null && ` · about ${fmtLength(away)} from you`}</span>
               <span className="chips static">
                 {l.layers.map((x) => <span key={x.layer} className="chip"><span className="swatch" style={{ background: x.color }} />{x.layer || "Other"} <span className="meta">{x.count}</span></span>)}
               </span>
