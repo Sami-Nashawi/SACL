@@ -38,7 +38,7 @@ describe("sheet that links other drawings", () => {
     expect(text(container)).toContain("XREF-CDM-E611-EXI-ET_CD0.dwg");
     expect(text(container)).toContain("..\\Downloads\\C057\\200 UTILITIES"); // where the sheet expects them
     expect(container.querySelector("input[webkitdirectory]")).not.toBeNull(); // the folder button is right there
-    await waitFor(() => expect(text(container)).toContain("1 lines in 1 kinds"));   // only the road edge from the sheet itself
+    await waitFor(() => expect(text(container)).toContain("1 line in 1 kind"));   // only the road edge from the sheet itself
   });
 
   it("picking the folder finds the linked drawings by name, even inside subfolders and links inside links, and ignores everything else", async () => {

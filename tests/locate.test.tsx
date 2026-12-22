@@ -181,3 +181,18 @@ describe("direction auto-flip", () => {
     expect(container.textContent).toContain("Walking start to end");
   });
 });
+
+describe("blocked location", () => {
+  it("says location is blocked, not move to open sky, and names no nearest line", () => {
+    Object.defineProperty(navigator, "geolocation", { configurable: true, value: {
+      watchPosition: (_ok: unknown, err: (e: unknown) => void) => { err({ code: 1, PERMISSION_DENIED: 1 }); return 1; },
+      clearWatch: () => {}, getCurrentPosition: () => {},
+    } });
+    const { container } = screen();
+    expect(container.textContent).toContain("Location blocked");
+    expect(container.textContent).toContain("Location is blocked");
+    expect(container.textContent).not.toContain("Move to open sky and wait a few seconds");
+    expect(container.querySelector(".targetrow")).toBeNull();
+    expect(container.querySelector(".dist")).toBeNull();
+  });
+});

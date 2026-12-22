@@ -34,12 +34,12 @@ export function NearbyLines({ others, onLock }: { others: Other[]; onLock: (id: 
   return (
     <section className="card details nearby-card">
       <div className="sectionhead"><h2 className="h2">Other lines nearby</h2><span className="count">Tap to lock</span></div>
-      {others[0].d <= 5 && <p className="banner warn">{others[0].name} is also very close ({fmtDistance(others[0].d)} m). Check both before digging.</p>}
+      {others[0].d <= 5 && <p className="banner warn">{others[0].name} is also very close ({fmtDistance(others[0].d)}). Check both before digging.</p>}
       {others.map((o) => (
         <button key={o.id} className="nearrow" onClick={() => onLock(o.id)}>
           <span className="swatch" style={{ background: o.color }} />
           <b>{o.name}</b>
-          <span className="meta">{o.layer && o.layer !== o.name ? `${o.layer} · ` : ""}{fmtDistance(o.d)} m</span>
+          <span className="meta">{o.layer && o.layer !== o.name ? `${o.layer} · ` : ""}{fmtDistance(o.d)}</span>
           <span className="locktag">Lock</span>
         </button>
       ))}

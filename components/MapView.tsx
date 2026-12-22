@@ -43,14 +43,14 @@ export default function MapView({ lines, targetId, zone, position, nearest, accu
       const mod = await import("leaflet");
       const L = ((mod as unknown as { default?: Leaf }).default ?? mod) as Leaf;
       if (dead || !el.current) return;
-      const map = L.map(el.current, { zoomControl: false, maxZoom: 21 });
-      const bases = MAP_LAYERS.map((b) => ({ name: b.name, layer: L.tileLayer(b.url, { attribution: b.attribution, maxNativeZoom: b.maxNativeZoom, maxZoom: 21, keepBuffer: 4, updateWhenIdle: false }) }));
+      const map = L.map(el.current, { zoomControl: false, maxZoom: 21, fadeAnimation: true });
+      const bases = MAP_LAYERS.map((b) => ({ name: b.name, layer: L.tileLayer(b.url, { attribution: b.attribution, maxNativeZoom: b.maxNativeZoom, maxZoom: 21, keepBuffer: 6, updateWhenIdle: false }) }));
       bases[0].layer.addTo(map);
       L.control.layers(Object.fromEntries(bases.map((b) => [b.name, b.layer])), undefined, { position: "topright" }).addTo(map);
       const layer = L.layerGroup().addTo(map);
       map.on("click", (e) => { const c = latest.current; if (c.interactive) c.onPick(fromLatLon(c.zone, e.latlng.lat, e.latlng.lng)); });
       // Names are hidden when zoomed far out, so a big layout does not turn into a wall of labels.
-      map.on("zoomend", () => el.current?.classList.toggle("labels-off", map.getZoom() < 16));
+      map.on("zoomend", () => el.current?.classList.toggle("labels-off", map.getZoom() < 17));
       st.current = { L, map, layer };
       setReady(true);
     })();
@@ -60,8 +60,18 @@ export default function MapView({ lines, targetId, zone, position, nearest, accu
   const ll = (p: Pt) => { const c = toLatLon(zone, p.e, p.n); return [c.lat, c.lon] as [number, number]; };
   const fit = () => {
     const s = st.current; if (!s) return;
-    const pts = [...lines.flatMap((l) => l.pts), ...(position ? [position] : [])].map(ll);
-    if (pts.length) s.map.fitBounds(pts, { padding: [30, 30], maxZoom: 19 });
+    // Frame the LINES. Include your position only when it is near them (within the line
+    // bounds grown by 20% / at least 200 m): a far-away dot must not blow the view out
+    // to a continent with the layout as an invisible speck.
+    const linePts = lines.flatMap((l) => l.pts);
+    if (!linePts.length) return;
+    const es = linePts.map((p) => p.e), ns = linePts.map((p) => p.n);
+    const minE = Math.min(...es), maxE = Math.max(...es), minN = Math.min(...ns), maxN = Math.max(...ns);
+    const growE = Math.max((maxE - minE) * 0.2, 200), growN = Math.max((maxN - minN) * 0.2, 200);
+    const near = position && position.e >= minE - growE && position.e <= maxE + growE
+      && position.n >= minN - growN && position.n <= maxN + growN;
+    const pts = [...linePts, ...(near && position ? [position] : [])].map(ll);
+    s.map.fitBounds(pts, { padding: [30, 30], maxZoom: 19 });
   };
 
   useEffect(() => {
@@ -74,7 +84,7 @@ export default function MapView({ lines, targetId, zone, position, nearest, accu
       if (!interactive) { // wide invisible line so a thumb can tap it; tapping locks onto that line
         L.polyline(ln.pts.map(ll), { weight: 26, opacity: 0, bubblingMouseEvents: false }).on("click", () => onSelect(id)).addTo(layer);
       }
-      if (lines.length > 6 && !isTarget) continue; // many lines: only the target keeps its label, the rest would overlap into a wall
+      if (lines.length > 4 && !isTarget) continue; // many lines: only the target keeps its label, the rest would overlap into a wall
       const tag = document.createElement("span");
       tag.textContent = ln.name; tag.style.background = color; // textContent, so a name can never inject HTML
       L.circleMarker(ll(midPoint(ln.pts)), { radius: 1, opacity: 0, fillOpacity: 0, interactive: false })
@@ -91,13 +101,13 @@ export default function MapView({ lines, targetId, zone, position, nearest, accu
     }
     const key = `${fitKey}|${zone}`;
     if (fitted.current !== key && lines.length) { fitted.current = key; fit(); } // only re-frame for a new layout, so panning is not undone
-    el.current?.classList.toggle("labels-off", map.getZoom() < 16);
+    el.current?.classList.toggle("labels-off", map.getZoom() < 17);
   }, [ready, lines, targetId, zone, position, nearest, accuracy, interactive]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="mapwrap">
       <div ref={el} className="map" />
-      <button className="btn recenter" onClick={fit} aria-label="Show the whole layout and my position">Fit</button>
+      <button className="btn recenter" onClick={fit} aria-label="Show the whole layout">Fit</button>
     </div>
   );
 }

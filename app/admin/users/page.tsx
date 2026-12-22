@@ -115,7 +115,7 @@ export default function Users() {
         <section className="list cards">
           <div className="sectionhead spanall">
             <h2 className="h2">People</h2>
-            {res.data && <span className="count">{users.length} {users.length === 1 ? "person" : "people"} · {users.filter((u) => u.role === "ADMIN").length} admin · {users.filter((u) => u.role === "ENGINEER").length} engineer</span>}
+            {res.data && <span className="count">{users.length} {users.length === 1 ? "person" : "people"} · {users.filter((u) => u.role === "ADMIN").length} {users.filter((u) => u.role === "ADMIN").length === 1 ? "admin" : "admins"} · {users.filter((u) => u.role === "ENGINEER").length} {users.filter((u) => u.role === "ENGINEER").length === 1 ? "engineer" : "engineers"}</span>}
           </div>
           {!res.data && !res.error && <><ListSkeleton rows={3} /><SlowNote show={res.slow} /></>}
           {!res.data && res.error && <ErrorState message={res.error} onRetry={reload} />}

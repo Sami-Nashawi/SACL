@@ -1,16 +1,17 @@
 import type { Guidance, Pt } from "@/lib/engine";
-import { fmtDistance } from "@/lib/format";
+import { fmtDistance, fmtLength } from "@/lib/format";
 import { mapsLink, toLatLon } from "@/lib/geo";
 
 
 // The big answer under the arrow or lane view: what to do right now.
 // Follow mode says which way to step and how far; Find mode says which way to head and how far.
-export function Headline({ g, waiting, accuracy, follow }: { g: Guidance; waiting: boolean; accuracy: number; follow: boolean }) {
+export function Headline({ g, waiting, accuracy, follow, blocked = false }: { g: Guidance; waiting: boolean; accuracy: number; follow: boolean; blocked?: boolean }) {
+  if (waiting && blocked) return <><div className="label">Location is blocked</div><p className="sub">Allow location for this site in your browser settings, then reload.</p></>;
   if (waiting) return <><div className="label">Waiting for a GPS fix</div><p className="sub">Move to open sky and wait a few seconds.</p></>;
-  if (!follow) return <><div className="dist">{g.distance.toFixed(0)} m</div><div className="label">Go {g.cardinal}</div></>;
-  if (g.beyond) return <><div className="label">Past the {g.beyond} of the cable</div><p className="sub">{fmtDistance(g.distance)} m from the cable {g.beyond}.</p></>;
+  if (!follow) return <><div className="dist">{fmtDistance(g.distance)}</div><div className="label">Go {g.cardinal}</div></>;
+  if (g.beyond) return <><div className="label">Past the {g.beyond} of the cable</div><p className="sub">{fmtDistance(g.distance)} from the cable {g.beyond}.</p></>;
   if (g.side === "on") return <><div className="dist">On line</div><p className="sub">Within GPS accuracy (±{accuracy.toFixed(0)} m)</p></>;
-  return <><div className="dist">{g.side === "left" ? "◀" : ""} {fmtDistance(g.distance)} m {g.side === "right" ? "▶" : ""}</div><div className="label">Move {g.side}</div></>;
+  return <><div className="dist">{g.side === "left" ? "◀" : ""} {fmtDistance(g.distance)} {g.side === "right" ? "▶" : ""}</div><div className="label">Move {g.side}</div></>;
 }
 
 type Props = { g: Guidance; zone: number; start: Pt; here: Pt; accuracy: number; weakFix: boolean };
@@ -23,13 +24,13 @@ export function Details({ g, zone, start, here, accuracy, weakFix }: Props) {
     <section className="card details details-card" aria-live="polite">
       <div className="sectionhead"><h2 className="h2">Position</h2><span className="count">UTM zone {zone}</span></div>
       <div className="stats">
-        <div className="stat"><b>{g.chainage.toFixed(0)} m</b><span>From start</span></div>
-        <div className="stat"><b>{g.remaining.toFixed(0)} m</b><span>To end</span></div>
+        <div className="stat"><b>{fmtLength(g.chainage)}</b><span>From start</span></div>
+        <div className="stat"><b>{fmtLength(g.remaining)}</b><span>To end</span></div>
         <div className="stat"><b>±{accuracy.toFixed(0)} m</b><span>GPS</span></div>
       </div>
       {g.bend && (
         <p className="banner bend">
-          Next bend in {g.bend.dist.toFixed(0)} m: turns {g.bend.turn > 0 ? "right" : "left"} {Math.abs(g.bend.turn).toFixed(0)}°
+          Next bend in {fmtLength(g.bend.dist)}: turns {g.bend.turn > 0 ? "right" : "left"} {Math.abs(g.bend.turn).toFixed(0)}°
         </p>
       )}
       {weakFix && <p className="banner warn">Accuracy is worse than 5 m, so left and right may flicker. Move to open sky and wait for a better fix.</p>}

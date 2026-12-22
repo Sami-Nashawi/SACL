@@ -15,6 +15,7 @@ import LaneView from "@/components/LaneView";
 import { LayerChips, NearbyLines } from "@/components/Layers";
 import { Details, Headline } from "@/components/Readout";
 import CompassArrow from "@/components/CompassArrow";
+import { fmtDistance, fmtLength } from "@/lib/format";
 
 // Follow mode starts closer than it ends, so the screen does not flip back and forth at the border.
 const ENTER_FOLLOW_M = 10;
@@ -88,7 +89,9 @@ export default function Locate({ title, lines, zone, offline, testStart }: Props
     if (flipVotes.current >= FLIP_VOTES) { flipVotes.current = 0; setForward((f) => !f); }
   }, [gps]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const state = waiting ? "wait" : !follow ? "far" : g.side === "on" ? "on" : "near";
+  // Colour by closeness in BOTH modes: blue far (>50 m), amber near, green only on the line.
+  const state = waiting ? "wait" : g.side === "on" ? "on" : follow || g.distance <= 50 ? "near" : "far";
+  const blocked = live && gps.blocked;
   const others = ranks.filter((r) => keyOf(r.line) !== targetKey).slice(0, 3)
     .map((r) => ({ id: keyOf(r.line), name: r.line.name, layer: r.line.layer ?? "", color: r.line.color ?? "#888", d: r.d }));
   // Several separate parts of one kind (for example 600 mm irrigation in different roads): focus on that kind, and when
@@ -103,7 +106,7 @@ export default function Locate({ title, lines, zone, offline, testStart }: Props
     <>
       <AppHeader title={title} back right={
         <span className={`pill ${live && (waiting || accuracy > 5) ? "warn" : ""}`}>
-          {!live ? "Test mode" : waiting ? "Waiting for GPS" : `GPS ±${accuracy.toFixed(0)} m`}
+          {!live ? "Test mode" : blocked ? "Location blocked" : waiting ? "Waiting for GPS" : `GPS ±${accuracy.toFixed(0)} m`}
         </span>
       } />
       <main className="locate">
@@ -125,7 +128,7 @@ export default function Locate({ title, lines, zone, offline, testStart }: Props
         </section>
         {target ? (
           <section className={`card hero s-${state}`} aria-live="polite">
-            <div className="targetrow">
+            {!waiting && <div className="targetrow">
               <span className="swatch" style={{ background: line.color }} />
               <b>{line.name}</b>
               {line.layer && line.layer !== line.name && <span className="rolechip">{line.layer}</span>}
@@ -133,19 +136,19 @@ export default function Locate({ title, lines, zone, offline, testStart }: Props
               {allKinds.length > 1 && (hidden.length === 0
                 ? <button className="btn sm" onClick={() => setHidden(allKinds.filter((k) => k !== (line.layer ?? "")))}>Only {(line.layer || "this kind").trim()}</button>
                 : <button className="btn sm" onClick={() => setHidden([])}>Show all kinds</button>)}
-            </div>
+            </div>}
             {waiting ? (
-              <Headline g={g} waiting={waiting} accuracy={accuracy} follow={follow} />
+              <Headline g={g} waiting={waiting} accuracy={accuracy} follow={follow} blocked={blocked} />
             ) : (<>
               <p className="modetag">{follow ? "FOLLOW" : "FIND"}</p>
               {follow
-                ? <LaneView side={g.side} distance={g.distance} accuracy={accuracy} />
+                ? <LaneView side={g.side} distance={g.distance} accuracy={accuracy} color={line.color} />
                 : <CompassArrow bearing={g.bearing} facing={facing} source={source} status={compass.status} onEnable={compass.request} />}
               <Headline g={g} waiting={waiting} accuracy={accuracy} follow={follow} />
             </>)}
             {next && (
               <div className="banner bend nextpart">
-                <span>{g.beyond ? "This part ends here." : `This part ends in ${g.remaining.toFixed(0)} m.`} Next: <b>{next.name}</b>, {next.g.distance.toFixed(0)} m {next.g.cardinal}.</span>
+                <span>{g.beyond ? "This part ends here." : `This part ends in ${fmtLength(g.remaining)}.`} Next: <b>{next.name}</b>, {fmtDistance(next.g.distance)} {next.g.cardinal}.</span>
                 <button className="btn sm" onClick={() => setPinned(next.id)}>Go to it</button>
               </div>
             )}

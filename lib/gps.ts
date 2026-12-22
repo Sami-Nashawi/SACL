@@ -4,21 +4,21 @@ import type { Pt } from "./engine";
 import { fromLatLon } from "./geo";
 import { MOTION_FIXES, motion, type Fix } from "./motion";
 
-type State = { pos: Pt | null; accuracy: number; heading?: number; moving: boolean; error: string };
+type State = { pos: Pt | null; accuracy: number; heading?: number; moving: boolean; error: string; blocked: boolean };
 
 const WINDOW = 4; // fixes averaged for the position shown (about 3-4 s of walking)
 
 // Live GPS in grid coordinates. Smooths with an accuracy-weighted average and
 // derives walking direction from movement (the compass is not used).
 export function useGps(zone: number, enabled: boolean): State {
-  const [s, setS] = useState<State>({ pos: null, accuracy: 0, moving: false, error: "" });
+  const [s, setS] = useState<State>({ pos: null, accuracy: 0, moving: false, error: "", blocked: false });
   const buf = useRef<Fix[]>([]);
   const heading = useRef<number | undefined>(undefined);
 
   useEffect(() => {
-    if (!enabled) { setS({ pos: null, accuracy: 0, moving: false, error: "" }); return; }
+    if (!enabled) { setS({ pos: null, accuracy: 0, moving: false, error: "", blocked: false }); return; }
     if (!("geolocation" in navigator)) {
-      setS({ pos: null, accuracy: 0, moving: false, error: "This browser cannot access GPS." });
+      setS({ pos: null, accuracy: 0, moving: false, error: "This browser cannot access GPS.", blocked: true });
       return;
     }
     buf.current = []; heading.current = undefined;
@@ -35,12 +35,13 @@ export function useGps(zone: number, enabled: boolean): State {
         const m = motion(b);
         if (m.moving) heading.current = m.heading;
         const moving = m.moving;
-        setS({ pos: { e: e / w, n: n / w }, accuracy: last.acc, heading: heading.current, moving, error: "" });
+        setS({ pos: { e: e / w, n: n / w }, accuracy: last.acc, heading: heading.current, moving, error: "", blocked: false });
       },
       (err) => setS((o) => ({
         ...o,
+        blocked: err.code === err.PERMISSION_DENIED,
         error: err.code === err.PERMISSION_DENIED
-          ? "Location is blocked. Allow location for this site in your browser settings."
+          ? "Location is blocked. Allow location for this site in your browser settings, then reload."
           : "No GPS fix yet. Move to open sky and wait a few seconds.",
       })),
       { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 },

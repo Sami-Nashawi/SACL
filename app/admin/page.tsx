@@ -94,7 +94,7 @@ export default function Admin() {
                   {l.layers.map((x) => (
                     <div key={x.layer} className="layerhead">
                       <input type="color" defaultValue={colors.get(x.layer) ?? x.color} onChange={(e) => changeColor(l.project, x.layer, e.target.value)} aria-label={`Colour for ${x.layer || "other"}`} />
-                      <b>{x.layer || "Other"}</b><span className="meta">{x.count} lines</span>
+                      <b>{x.layer || "Other"}</b><span className="meta">{x.count} {x.count === 1 ? "line" : "lines"}</span>
                     </div>
                   ))}
                   {mine.map((c) => (

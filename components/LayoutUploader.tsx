@@ -135,7 +135,7 @@ export default function LayoutUploader({ existing, onSaved }: { existing: string
     setBusy(false);
     if (res?.ok) {
       const j = (await res.json()) as { saved: number };
-      setMsg({ ok: true, text: `Saved ${j.saved} lines into "${layout}".` });
+      setMsg({ ok: true, text: `Saved ${j.saved} ${j.saved === 1 ? "line" : "lines"} into "${layout}".` });
       setRows([]); setMeta({}); setFiles([]); setProblems([]); onSaved(layout);
     } else setMsg({ ok: false, text: res ? (((await res.json().catch(() => ({}))) as { error?: string }).error ?? "Could not save") : "No connection. Try again." });
   };
@@ -165,7 +165,7 @@ export default function LayoutUploader({ existing, onSaved }: { existing: string
           {analysis.files.map((f) => (
             <div key={f.name} className="filerow">
               <span><b>{f.name}</b><span className="meta">
-                {f.role === "sheet" ? ` · sheet: links ${f.links}, found ${f.found}` : f.role === "linked" ? " · linked drawing" : " · drawing"}{` · ${f.lines} lines`}
+                {f.role === "sheet" ? ` · sheet: links ${f.links}, found ${f.found}` : f.role === "linked" ? " · linked drawing" : " · drawing"}{` · ${f.lines} ${f.lines === 1 ? "line" : "lines"}`}
               </span></span>
               <button type="button" className="btn sm" onClick={() => setFiles((cur) => cur.filter((c) => c.name !== f.name))}>Remove</button>
             </div>
@@ -225,7 +225,7 @@ export default function LayoutUploader({ existing, onSaved }: { existing: string
               </select>
             </label>
           )}
-          <p className="note">{rows.length} lines in {srcs.length} kinds{rows.some((r) => !r.include) ? `, ${rows.filter((r) => !r.include).length} unticked because their layer is not a utility (road edges, text and the like) — tick any you do want` : ""}. Name each kind (for example "Etisalat") and pick its colour; its separate lines are numbered along the road and follow that name. Tap a line in the plan or a row to see which one it is, then untick or rename single parts. Tick or untick a whole kind with the box next to its colour. Using an existing layout name adds to it.</p>
+          <p className="note">{rows.length} {rows.length === 1 ? "line" : "lines"} in {srcs.length} {srcs.length === 1 ? "kind" : "kinds"}{rows.some((r) => !r.include) ? `, ${rows.filter((r) => !r.include).length} unticked because their layer is not a utility (road edges, text and the like) — tick any you do want` : ""}. Name each kind (for example "Etisalat") and pick its colour; its separate lines are numbered along the road and follow that name. Tap a line in the plan or a row to see which one it is, then untick or rename single parts. Tick or untick a whole kind with the box next to its colour. Using an existing layout name adds to it.</p>
           {looksWrong && <p className="banner warn">Some coordinates do not look like UTM metres. Check the drawing's coordinate system before saving.</p>}
           <PlanPreview rows={rows} meta={meta} selected={selected} onSelect={setSelected} />
           {srcs.map((src) => (

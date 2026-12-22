@@ -44,6 +44,8 @@ export default function Home() {
   }, [res.data, query, me]);
 
   const all = groupLayouts(res.data?.cables ?? []);
+  const q = query.trim().toLowerCase();
+  const demoShown = !!res.data && (!q || "demo layout practise practice".includes(q));
   const totalLines = all.reduce((n, l) => n + l.lines, 0);
   const totalLength = all.reduce((n, l) => n + l.lengthM, 0);
 
@@ -73,7 +75,7 @@ export default function Home() {
         {res.data && all.length > 0 && (
           <div className="sectionhead">
             <h2 className="h2">{query.trim() ? "Search results" : me ? "Nearest first" : "All layouts"}</h2>
-            <span className="count">{rows.length} of {all.length}</span>
+            <span className="count">{rows.length + (q && demoShown ? 1 : 0)} of {all.length + (q ? 1 : 0)}</span>
           </div>
         )}
         <section className="list cards">
@@ -83,7 +85,7 @@ export default function Home() {
             <EmptyState title="No layouts yet" text={user?.role === "admin" ? "Add your first layout from a DXF drawing." : "An administrator needs to add a layout first."}
               action={user?.role === "admin" ? <Link className="btn primary" href="/admin">Add a layout</Link> : undefined} />
           )}
-          {res.data && res.data.cables.length > 0 && rows.length === 0 && <p className="note">Nothing matches "{query}".</p>}
+          {res.data && res.data.cables.length > 0 && rows.length === 0 && !demoShown && <p className="note">Nothing matches "{query}".</p>}
           {rows.map(({ l, away }) => (
             <Link key={l.key} href={`/locate/${encodeURIComponent(l.key)}`} className="item fade">
               <span className="rowhead"><b>{l.name}</b><span className="chev" aria-hidden="true">›</span></span>
@@ -95,7 +97,7 @@ export default function Home() {
               {typeof window !== "undefined" && isSavedLayout(l.project) && <span className="badge">Saved on this device</span>}
             </Link>
           ))}
-          {res.data && (!query.trim() || "demo layout practise practice".includes(query.trim().toLowerCase())) && (
+          {demoShown && (
             <Link href="/locate/demo" className="item muted">
               <span className="rowhead"><b>Demo layout</b><span className="badge neutral">Practice</span><span className="chev" aria-hidden="true">›</span></span>
               <span className="meta">Three separate lines to practise with, no site visit needed</span>
