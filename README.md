@@ -13,7 +13,7 @@ Cables and users live in a Neon Postgres database. People pick a cable by name; 
 
 Pages: `/` pick a layout (search, or "Nearest to me"), `/locate/<layout>` guidance, `/admin` add, rename and delete layouts and lines, `/admin/users` accounts and roles, `/account` change password, `/login`.
 
-Sign-in uses real accounts: the company file number and a password. Roles: Administrator (manage cables and users) and Engineer (find cables). Passwords are stored as salted scrypt hashes, 5 wrong attempts lock an account for 15 minutes, and disabling an account takes effect immediately.
+Sign-in uses real accounts: the company file number and a password. Roles: Administrator (manage cables and users) and Engineer (find cables). Passwords are stored as salted scrypt hashes, wrong attempts are simply refused (no lockout), and disabling an account takes effect immediately.
 
 Setup:
 1. Create a Neon project and copy the pooled and direct connection strings.
@@ -60,13 +60,13 @@ Model space only. One polyline per cable, each on its own layer (layer name beco
 ## Drawings with linked files (xrefs) and DWG files
 A sheet layout often links other drawings (external references) instead of containing their lines. A DXF only stores the link, so the lines are in the linked files. On Manage, choose the sheet. The app reads which drawings it links to and lists them with the folder the sheet expects them in. A web page cannot open files on your computer by itself, so then press **Pick the folder with them** (Chrome or Edge on a computer): the app searches that folder and its subfolders, reads only the files the sheet needs (matched by name, ignoring folders, capitals and .dwg/.dxf), follows links inside links, and lists anything still missing. You can also choose the files one by one. Add more files at any time; a file with the same name replaces the old one.
 
-- Each linked drawing becomes one kind of line by default (for example the Etisalat file: many separate lines, one kind). You can group by layer instead.
+- Grouping is automatic: if a linked drawing separates its utilities by layer (a combined-utilities xref), each layer becomes its own kind with its own colour, so power, water, Etisalat and the rest can be shown and hidden separately on site. If every drawing holds a single layer, each drawing is one kind instead (for example the Etisalat file: many separate lines, one kind). You can override the choice on the upload screen. Layers that are not utilities (road edges, text, dimensions) start unticked. Layouts saved before this change keep their old combined kinds; re-upload the drawing to split them.
 - DWG files are read in the browser with LibreDWG (WebAssembly). The reader (about 11 MB) is copied to `public/libredwg` by `npm install` and is loaded as a separate file only when a DWG is chosen, so if it is missing only DWG is unavailable. After updating the project, run `npm install` again.
 - **Licence note:** LibreDWG (and the `@mlightcad/libredwg-web` wrapper) is GPL-3.0. Check this is acceptable for how you will deploy the app. To remove DWG support, delete `lib/dwg.ts`, the `import("@/lib/dwg")` line in `components/LayoutUploader.tsx`, `scripts/copy-wasm.mjs` and the package; DXF keeps working.
 - Lines shorter than 5 m inside blocks (symbols, arrows) are ignored, and big layer tables are skipped so large DXF files open fast.
 
 ## Tests
 - `npm test` runs fast checks: left/right and distance maths, awkward lines, DXF reading (including `tests/fixtures/ETISALAT_cables.dxf`), colours, walking-or-standing detection with simulated GPS noise, and the whole locate screen driven by simulated GPS (nearest-line choice, 3 m rule, lock, hide kinds, Find/Follow at 10/15 m, direction flip).
-- `npm run test:e2e` builds the app and runs about 190 checks over HTTP against an in-memory database (no Neon needed): sign-in, lockout, roles, disabled accounts, forged cookies, every API and page.
+- `npm run test:e2e` builds the app and runs about 190 checks over HTTP against an in-memory database (no Neon needed): sign-in, no-lockout after wrong attempts, roles, disabled accounts, forged cookies, every API and page.
 - These do not talk to a real Neon database. After deploying, create the first admin, add a layout from a DXF, and open it on a phone.
 - To also run the real-DWG check: `SACL_TEST_DWG=path/to/file.dwg npm test`.

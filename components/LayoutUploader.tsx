@@ -1,9 +1,9 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import PlanPreview from "@/components/PlanPreview";
-import { analyze, fileKey, pickFromFolder, type SourceFile, type SourceLine } from "@/lib/drawing";
-import { cleanLayer, readDxf } from "@/lib/dxf";
-import { colorFor } from "@/lib/colors";
+import { analyze, fileKey, pickFromFolder, type SourceFile } from "@/lib/drawing";
+import { readDxf } from "@/lib/dxf";
+import { autoGroupMode, groupLines, type GroupMode } from "@/lib/grouping";
 import { orderAlong, partName } from "@/lib/order";
 import { measure } from "@/lib/cable-types";
 import { apiFetch } from "@/lib/api";
@@ -31,19 +31,20 @@ export default function LayoutUploader({ existing, onSaved }: { existing: string
 
   const analysis = useMemo(() => analyze(files), [files]);
   const multi = analysis.sources.length > 1;
-  const groupBy = groupPref === "auto" ? (multi ? "file" : "layer") : groupPref;
+  // Automatic grouping looks inside each drawing: utilities separated by layer inside an xref stay
+  // separate kinds, while a drawing that is one utility stays one kind. See lib/grouping.ts.
+  const groupBy: GroupMode = groupPref === "auto" ? autoGroupMode(analysis.lines) : groupPref;
 
-  // Build the list of lines to review. One kind per linked drawing (a utility with many separate lines), or one per layer.
+  // Build the list of lines to review, one kind per group. Non-utility layers (road edges, text...)
+  // start unticked so they are not saved as utilities by accident.
   useEffect(() => {
-    const key = (l: SourceLine) => (groupBy === "file" ? l.source : multi ? `${l.source}|${l.layer ?? "0"}` : l.layer ?? "0");
-    const label = (l: SourceLine) => (groupBy === "file" ? l.source : multi ? `${l.source} · ${cleanLayer(l.layer ?? "0")}` : cleanLayer(l.layer ?? "0"));
-    const labels = new Map(analysis.lines.map((l) => [key(l), label(l)]));
-    const keys = [...labels.keys()];
-    setMeta(Object.fromEntries(keys.map((k, i) => [k, { label: labels.get(k)!, color: colorFor(labels.get(k)!, i) }])));
+    const groups = groupLines(analysis.lines, groupBy);
+    setMeta(Object.fromEntries(groups.map((g) => [g.key, { label: g.label, color: g.color }])));
     // Lines of one kind are numbered along the road, not in drawing order: "part 1" is at one end, the last part at the other.
-    setRows(keys.flatMap((k) => {
-      const group = orderAlong(analysis.lines.filter((l) => key(l) === k));
-      return group.map((l, i): Row => ({ include: true, name: partName(labels.get(k)!, i + 1, group.length), src: k, n: i + 1, total: group.length, custom: false, points: l.pts.map((p): [number, number] => [p.e, p.n]) }));
+    setRows(groups.flatMap((g) => {
+      const ordered = orderAlong(g.items.map((it) => it.line));
+      const includeOf = new Map(g.items.map((it) => [it.line, it.include]));
+      return ordered.map((l, i): Row => ({ include: includeOf.get(l) ?? true, name: partName(g.label, i + 1, ordered.length), src: g.key, n: i + 1, total: ordered.length, custom: false, points: l.pts.map((p): [number, number] => [p.e, p.n]) }));
     }));
     setSelected(null); setOpen({});
     if (files.length) setLayout((cur) => cur || stem((analysis.files.find((f) => f.role === "sheet") ?? analysis.files[0]).name));
@@ -194,19 +195,20 @@ export default function LayoutUploader({ existing, onSaved }: { existing: string
           </div>
           {multi && (
             <label className="field">Group lines by
-              <select value={groupBy} onChange={(e) => setGroupPref(e.target.value as "file" | "layer")}>
+              <select value={groupPref} onChange={(e) => setGroupPref(e.target.value as "auto" | GroupMode)}>
+                <option value="auto">Auto (recommended): {groupBy === "layer" ? "layer inside each drawing" : "one kind per drawing"}</option>
+                <option value="layer">Layer inside each drawing (utilities separated by layer)</option>
                 <option value="file">Drawing: one kind per file (a utility with many separate lines)</option>
-                <option value="layer">Layer inside each drawing</option>
               </select>
             </label>
           )}
-          <p className="note">{rows.length} lines in {srcs.length} kinds. Name each kind (for example "Etisalat") and pick its colour; its separate lines are numbered along the road and follow that name. Tap a line in the plan or a row to see which one it is, then untick or rename single parts. Tick or untick a whole kind with the box next to its colour. Using an existing layout name adds to it.</p>
+          <p className="note">{rows.length} lines in {srcs.length} kinds{rows.some((r) => !r.include) ? `, ${rows.filter((r) => !r.include).length} unticked because their layer is not a utility (road edges, text and the like) — tick any you do want` : ""}. Name each kind (for example "Etisalat") and pick its colour; its separate lines are numbered along the road and follow that name. Tap a line in the plan or a row to see which one it is, then untick or rename single parts. Tick or untick a whole kind with the box next to its colour. Using an existing layout name adds to it.</p>
           {looksWrong && <p className="banner warn">Some coordinates do not look like UTM metres. Check the drawing's coordinate system before saving.</p>}
           <PlanPreview rows={rows} meta={meta} selected={selected} onSelect={setSelected} />
           {srcs.map((src) => (
             <div key={src} className="layergroup">
               <div className="layerhead">
-                <input type="checkbox" checked={rows.some((r) => r.src === src && r.include)} onChange={(e) => setRows((rs) => rs.map((r) => (r.src === src ? { ...r, include: e.target.checked } : r)))} aria-label={`Include all of ${meta[src].label}`} />
+                <input type="checkbox" checked={rows.filter((r) => r.src === src).every((r) => r.include)} onChange={(e) => setRows((rs) => rs.map((r) => (r.src === src ? { ...r, include: e.target.checked } : r)))} aria-label={`Include all of ${meta[src].label}`} />
                 <input type="color" value={meta[src].color} onChange={(e) => setMetaFor(src, { color: e.target.value })} aria-label={`Colour for ${meta[src].label}`} />
                 <input value={meta[src].label} onChange={(e) => setLabel(src, e.target.value)} aria-label={`Name for kind ${src}`} />
                 <span className="meta">{count(src)}</span>

@@ -55,12 +55,12 @@ const P = [[358000, 2799000], [358050, 2799010], [358100, 2799040]];
   r = await t.req("/api/cables"); ok(r.status === 401, "after logout API is 401", r.status);
   r = await t.req("/"); ok(r.status === 307, "after logout page redirects", r.status);
 
-  // ---------- lockout ----------
+  // ---------- no lockout: wrong attempts never lock the account ----------
   const victim = await post(admin, "/api/users", { name: "Vic Tim", fileNumber: "VIC-2002", role: "ENGINEER", password: "temp12345" }); ok(victim.status === 200, "admin creates user", victim.status);
   const l = new Client(); let last;
   for (let i = 0; i < 5; i++) last = await post(l, "/api/auth/login", { fileNumber: "VIC-2002", password: "nope" + i });
   ok(last.status === 401, "5th wrong attempt still 401", last.status);
-  last = await post(l, "/api/auth/login", { fileNumber: "VIC-2002", password: "temp12345" }); ok(last.status === 429, "locked after 5 failures, even with the right password", last.status);
+  last = await post(l, "/api/auth/login", { fileNumber: "VIC-2002", password: "temp12345" }); ok(last.status === 200, "right password still works after 5 failures (no lockout)", last.status);
 
   // ---------- users ----------
   r = await post(admin, "/api/users", { name: "Dup", fileNumber: "Vic-2002", role: "ENGINEER", password: "temp12345" }); ok(r.status === 409, "duplicate file number (any capitals) 409", r.status);

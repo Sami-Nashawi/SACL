@@ -73,6 +73,21 @@ describe("sheet that links other drawings", () => {
     expect(text(container)).toContain("XREF-CDM-E611-EXI-ET_CD0.dwg");
   });
 
+  it("a combined-utilities xref is split by layer into separate kinds, furniture unticked", async () => {
+    const sheet = file("SHEET2.dxf", dxf(block("XREF-UTIL", "x\\XREF-UTIL.dwg"), insert("XREF-UTIL")));
+    const util = file("XREF-UTIL.dxf", dxf("",
+      poly("PW", [[358000, 2799050], [358200, 2799050]]) +
+      poly("ETC_DUCT", [[358000, 2799100], [358200, 2799100]]) +
+      poly("RD_EDGE", [[358000, 2799000], [358200, 2799000]])));
+    const { container } = view();
+    pick(container, 'input[type=file]:not([webkitdirectory])', [sheet, util]);
+    await waitFor(() => expect(text(container)).toContain("3 lines in 3 kinds"));
+    const names = [...container.querySelectorAll(".layerhead input:not([type])")].map((i) => (i as HTMLInputElement).value);
+    expect(names).toEqual(["ETC_DUCT", "PW", "RD_EDGE"]); // utilities first, road edge last
+    expect(text(container)).toContain("1 unticked because their layer is not a utility");
+    expect(text(container)).toContain("Save 2 lines"); // the road edge is not saved unless ticked
+  });
+
   it("a DWG that cannot be opened gives a plain message with the way out", async () => {
     const { container } = view();
     pick(container, 'input[type=file]:not([webkitdirectory])', [file("broken.dwg", "not really a dwg")]);

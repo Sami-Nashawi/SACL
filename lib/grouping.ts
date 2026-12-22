@@ -1,0 +1,78 @@
+import { colorFor, utilityColor } from "./colors";
+import { cleanLayer } from "./dxf";
+import type { SourceLine } from "./drawing";
+
+// How the lines from an upload become "kinds" (the things you can name, colour, show and hide on site).
+//
+// A sheet links xref drawings, and inside one xref the utilities are often separated by LAYER
+// (one combined-utilities drawing: PW layer, ETC layer, IRR layer...). Grouping that by file would
+// combine every utility into one kind, so the automatic choice looks inside each drawing first:
+// - a drawing with several utility layers -> one kind per layer inside each drawing
+// - every drawing holding a single layer  -> one kind per drawing (the file is the utility)
+export type GroupMode = "file" | "layer";
+export type LineGroup = {
+  key: string;
+  label: string; // suggested kind name; the admin can rename it
+  color: string;
+  items: { line: SourceLine; include: boolean }[]; // include=false: starts unticked (not a utility layer)
+};
+
+const clean = (l: SourceLine) => cleanLayer(l.layer ?? "0");
+
+// Layers that are drawing furniture, not utilities: road edges, boundaries, text, dimensions...
+// Matched by whole word, and a known utility word wins ("ROAD_CROSSING_PW" is still water).
+const NON_UTILITY = new Set([
+  "road", "roads", "rd", "edge", "edges", "kerb", "curb", "boundary", "boundaries", "bnd", "plot", "building", "buildings", "bldg",
+  "text", "txt", "dim", "dims", "dimension", "dimensions", "anno", "annotation", "annotations", "title", "grid",
+  "survey", "topo", "topographic", "centerline", "centreline", "hatch", "defpoints",
+  "frame", "legend", "table", "chainage", "profile", "section", "pavement", "footpath",
+  "carriageway", "median", "shoulder", "slope", "contour", "fence", "wall", "north",
+  "scale", "viewport", "paper", "sheet", "drawing", "xref", "temp", "temporary",
+]);
+export function isNonUtilityLayer(layer: string): boolean {
+  const name = cleanLayer(layer);
+  if (utilityColor(name)) return false;
+  return name.toLowerCase().split(/[^a-z0-9]+/).some((t) => NON_UTILITY.has(t));
+}
+
+// A layer name that says nothing about which utility it is ("PIPE" inside the irrigation drawing):
+// the drawing's name is the better kind name then.
+const GENERIC = /^(0|pipe|pipes|line|lines|duct|ducts|cable|cables|utility|utilities|util|main|network|existing|proposed|ex|pr|new|future)[\s_-]*\d*$/i;
+
+export function autoGroupMode(lines: SourceLine[]): GroupMode {
+  const layersBySource = new Map<string, Set<string>>();
+  for (const l of lines) {
+    if (isNonUtilityLayer(l.layer ?? "0")) continue; // furniture does not force layer grouping
+    const set = layersBySource.get(l.source) ?? new Set<string>();
+    set.add(clean(l).toLowerCase());
+    layersBySource.set(l.source, set);
+  }
+  return [...layersBySource.values()].some((s) => s.size > 1) ? "layer" : "file";
+}
+
+export function groupLines(lines: SourceLine[], mode: GroupMode): LineGroup[] {
+  const multi = new Set(lines.map((l) => l.source)).size > 1;
+  const byKey = new Map<string, { label: string; source: string; hint: string; items: LineGroup["items"] }>();
+  for (const line of lines) {
+    const layer = clean(line);
+    const key = mode === "file" ? line.source : `${line.source}|${layer.toLowerCase()}`;
+    const label = mode === "file" || GENERIC.test(layer) ? line.source : layer;
+    const group = byKey.get(key) ?? { label, source: line.source, hint: `${label} ${layer} ${line.source}`, items: [] };
+    group.items.push({ line, include: !isNonUtilityLayer(line.layer ?? "0") });
+    byKey.set(key, group);
+  }
+  // The same layer name in two drawings (existing in one, proposed in another) stays two kinds,
+  // told apart by the drawing name. Otherwise the layer name stands on its own: "PW", not "WA-SE · PW".
+  const labelCounts = new Map<string, number>();
+  for (const g of byKey.values()) labelCounts.set(g.label.toLowerCase(), (labelCounts.get(g.label.toLowerCase()) ?? 0) + 1);
+  const groups = [...byKey.entries()].map(([key, g], i) => ({
+    key,
+    label: multi && (labelCounts.get(g.label.toLowerCase()) ?? 0) > 1 ? `${g.label} · ${g.source}` : g.label,
+    color: colorFor(g.hint, i),
+    items: g.items,
+  }));
+  // Utilities first, unknown kinds next, drawing furniture last, so the list reads in the order
+  // the admin cares about. Alphabetical inside each band.
+  const band = (g: LineGroup) => (g.items.every((it) => !it.include) ? 2 : utilityColor(g.label) || g.items.some((it) => utilityColor(clean(it.line))) ? 0 : 1);
+  return groups.sort((a, b) => band(a) - band(b) || a.label.localeCompare(b.label));
+}
