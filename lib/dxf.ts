@@ -19,7 +19,7 @@ export function trimDxf(text: string): string {
 export function cleanLayer(layer: string): string {
   const tail = layer.split("|").pop() ?? layer;
   const afterBind = tail.includes("$") ? tail.split("$").pop() ?? tail : tail;
-  return afterBind.replace(/^\d+-/, "").trim() || layer;
+  return afterBind.replace(/^\d+-/, "").trim().replace(/[\s-]+$/, "") || layer;
 }
 
 // Reads a DXF into the common drawing shape.

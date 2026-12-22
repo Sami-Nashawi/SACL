@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import AccountMenu from "@/components/AccountMenu";
 import AdminTabs from "@/components/AdminTabs";
 import { apiFetch } from "@/lib/api";
@@ -18,10 +18,12 @@ const when = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(und
 
 // Admin: create accounts, change roles, disable people who leave, reset passwords.
 export default function Users() {
+  useEffect(() => { document.title = "Users · Cable Locator"; }, []);
   const [name, setName] = useState("");
   const [fileNumber, setFileNumber] = useState("");
   const [role, setRole] = useState<"ENGINEER" | "ADMIN">("ENGINEER");
   const [password, setPassword] = useState(generate);
+  const [showPw, setShowPw] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -96,7 +98,10 @@ export default function Users() {
               </select>
             </label>
             <label className="field">Temporary password
-              <input value={password} onChange={(e) => setPassword(e.target.value)} minLength={8} required />
+              <span className="passrow">
+                <input type={showPw ? "text" : "password"} value={password} onChange={(e) => setPassword(e.target.value)} minLength={8} required autoComplete="off" />
+                <button type="button" className="btn sm" onClick={() => setShowPw((v) => !v)} aria-label={showPw ? "Hide temporary password" : "Show temporary password"}>{showPw ? "Hide" : "Show"}</button>
+              </span>
             </label>
           </div>
           <button className={`btn primary${busy ? " busy" : ""}`} type="submit" disabled={busy}>Create account</button>

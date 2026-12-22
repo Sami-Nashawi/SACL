@@ -36,6 +36,7 @@ export default function Locate({ title, lines, zone, offline, testStart }: Props
   const [hidden, setHidden] = useState<string[]>([]);
   const [pinned, setPinned] = useState<string | null>(null);
   const [targetId, setTargetId] = useState<string | null>(null);
+  useEffect(() => { document.title = `${title} · Cable Locator`; }, [title]);
 
   // Where "you" are: the live GPS fix if we have one, otherwise the simulated dot.
   const gps = useGps(zone, live);
@@ -105,7 +106,7 @@ export default function Locate({ title, lines, zone, offline, testStart }: Props
           {!live ? "Test mode" : waiting ? "Waiting for GPS" : `GPS ±${accuracy.toFixed(0)} m`}
         </span>
       </header>
-      <main>
+      <main className="locate">
         <div className="alerts">
           {live && gps.error && <p role="alert" className="alert">{gps.error}</p>}
           {offline && <p className="banner warn">Offline copy saved on this device.</p>}
@@ -122,14 +123,18 @@ export default function Locate({ title, lines, zone, offline, testStart }: Props
               {line.layer && line.layer !== line.name && <span className="rolechip">{line.layer}</span>}
               {pinned ? <button className="btn sm" onClick={() => setPinned(null)}>Locked. Tap for auto</button> : <span className="rolechip">Auto</span>}
               {allKinds.length > 1 && (hidden.length === 0
-                ? <button className="btn sm" onClick={() => setHidden(allKinds.filter((k) => k !== (line.layer ?? "")))}>Only {line.layer || "this kind"}</button>
+                ? <button className="btn sm" onClick={() => setHidden(allKinds.filter((k) => k !== (line.layer ?? "")))}>Only {(line.layer || "this kind").trim()}</button>
                 : <button className="btn sm" onClick={() => setHidden([])}>Show all kinds</button>)}
             </div>
-            <p className="modetag">{follow ? "FOLLOW" : "FIND"}</p>
-            {follow
-              ? <LaneView side={g.side} distance={g.distance} accuracy={accuracy} />
-              : <CompassArrow bearing={g.bearing} facing={facing} source={source} status={compass.status} onEnable={compass.request} />}
-            <Headline g={g} waiting={waiting} accuracy={accuracy} follow={follow} />
+            {waiting ? (
+              <Headline g={g} waiting={waiting} accuracy={accuracy} follow={follow} />
+            ) : (<>
+              <p className="modetag">{follow ? "FOLLOW" : "FIND"}</p>
+              {follow
+                ? <LaneView side={g.side} distance={g.distance} accuracy={accuracy} />
+                : <CompassArrow bearing={g.bearing} facing={facing} source={source} status={compass.status} onEnable={compass.request} />}
+              <Headline g={g} waiting={waiting} accuracy={accuracy} follow={follow} />
+            </>)}
             {next && (
               <div className="banner bend nextpart">
                 <span>{g.beyond ? "This part ends here." : `This part ends in ${g.remaining.toFixed(0)} m.`} Next: <b>{next.name}</b>, {next.g.distance.toFixed(0)} m {next.g.cardinal}.</span>
@@ -140,12 +145,12 @@ export default function Locate({ title, lines, zone, offline, testStart }: Props
           </section>
         ) : <section className="card"><p className="note">All kinds of lines are hidden. Turn one back on above.</p></section>}
         <section className="card plan">
-          <MapView lines={visible} targetId={targetKey} zone={zone} position={position} nearest={g.nearest} accuracy={accuracy}
+          <MapView lines={visible} targetId={targetKey} zone={zone} position={waiting ? null : position} nearest={g.nearest} accuracy={accuracy}
             interactive={!live} onPick={setSimPos} onSelect={setPinned} fitKey={title} />
           <p className="note">{live ? "Tap a line on the map to lock onto it." : "Test mode: tap the map to move your position."}</p>
         </section>
-        {target && <Details g={g} zone={zone} start={line.pts[0]} here={position} accuracy={accuracy} weakFix={hasFix && accuracy > 5} />}
-        <NearbyLines others={others} onLock={setPinned} />
+        {target && !waiting && <Details g={g} zone={zone} start={line.pts[0]} here={position} accuracy={accuracy} weakFix={hasFix && accuracy > 5} />}
+        {!waiting && <NearbyLines others={others} onLock={setPinned} />}
       </main>
     </>
   );

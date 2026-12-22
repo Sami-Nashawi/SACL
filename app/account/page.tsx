@@ -1,12 +1,13 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import AccountMenu from "@/components/AccountMenu";
 import { useSession } from "@/components/SessionProvider";
 import { apiFetch, friendlyError } from "@/lib/api";
 
 // Your account: who you are, and change your password.
 export default function Account() {
+  useEffect(() => { document.title = "Account · Cable Locator"; }, []);
   const { user } = useSession();
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");

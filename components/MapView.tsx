@@ -7,7 +7,7 @@ import { fromLatLon, toLatLon } from "@/lib/geo";
 import { MAP_LAYERS } from "@/lib/map";
 
 type Props = {
-  lines: Line[]; targetId: string; zone: number; position: Pt; nearest: Pt; accuracy: number;
+  lines: Line[]; targetId: string; zone: number; position: Pt | null; nearest: Pt; accuracy: number; // position null = no GPS fix yet: draw no "you" dot
   interactive: boolean; // test mode: tapping the map moves your dot
   onPick: (p: Pt) => void;
   onSelect: (id: string) => void; // tapping a line locks onto it
@@ -44,7 +44,7 @@ export default function MapView({ lines, targetId, zone, position, nearest, accu
       const L = ((mod as unknown as { default?: Leaf }).default ?? mod) as Leaf;
       if (dead || !el.current) return;
       const map = L.map(el.current, { zoomControl: false, maxZoom: 21 });
-      const bases = MAP_LAYERS.map((b) => ({ name: b.name, layer: L.tileLayer(b.url, { attribution: b.attribution, maxNativeZoom: b.maxNativeZoom, maxZoom: 21 }) }));
+      const bases = MAP_LAYERS.map((b) => ({ name: b.name, layer: L.tileLayer(b.url, { attribution: b.attribution, maxNativeZoom: b.maxNativeZoom, maxZoom: 21, keepBuffer: 4, updateWhenIdle: false }) }));
       bases[0].layer.addTo(map);
       L.control.layers(Object.fromEntries(bases.map((b) => [b.name, b.layer])), undefined, { position: "topright" }).addTo(map);
       const layer = L.layerGroup().addTo(map);
@@ -60,8 +60,8 @@ export default function MapView({ lines, targetId, zone, position, nearest, accu
   const ll = (p: Pt) => { const c = toLatLon(zone, p.e, p.n); return [c.lat, c.lon] as [number, number]; };
   const fit = () => {
     const s = st.current; if (!s) return;
-    const pts = [...lines.flatMap((l) => l.pts), position].map(ll);
-    s.map.fitBounds(pts, { padding: [30, 30], maxZoom: 20 });
+    const pts = [...lines.flatMap((l) => l.pts), ...(position ? [position] : [])].map(ll);
+    if (pts.length) s.map.fitBounds(pts, { padding: [30, 30], maxZoom: 19 });
   };
 
   useEffect(() => {
@@ -74,6 +74,7 @@ export default function MapView({ lines, targetId, zone, position, nearest, accu
       if (!interactive) { // wide invisible line so a thumb can tap it; tapping locks onto that line
         L.polyline(ln.pts.map(ll), { weight: 26, opacity: 0, bubblingMouseEvents: false }).on("click", () => onSelect(id)).addTo(layer);
       }
+      if (lines.length > 6 && !isTarget) continue; // many lines: only the target keeps its label, the rest would overlap into a wall
       const tag = document.createElement("span");
       tag.textContent = ln.name; tag.style.background = color; // textContent, so a name can never inject HTML
       L.circleMarker(ll(midPoint(ln.pts)), { radius: 1, opacity: 0, fillOpacity: 0, interactive: false })
@@ -82,10 +83,12 @@ export default function MapView({ lines, targetId, zone, position, nearest, accu
     const target = lines.find((l) => keyOf(l) === targetId);
     if (target) {
       L.circleMarker(ll(target.pts[0]), { radius: 6, color: "#fff", weight: 2, fillColor: "#14211f", fillOpacity: 1, interactive: false }).addTo(layer);
-      L.polyline([ll(position), ll(nearest)], { color: "#5aa9ff", weight: 2, dashArray: "6 5", interactive: false }).addTo(layer);
+      if (position) L.polyline([ll(position), ll(nearest)], { color: "#5aa9ff", weight: 2, dashArray: "6 5", interactive: false }).addTo(layer);
     }
-    L.circle(ll(position), { radius: Math.max(accuracy, 0.5), color: "#5aa9ff", weight: 1, fillOpacity: 0.15, interactive: false }).addTo(layer);
-    L.circleMarker(ll(position), { radius: 8, color: "#fff", weight: 3, fillColor: "#0b63c5", fillOpacity: 1, interactive: false }).addTo(layer);
+    if (position) {
+      L.circle(ll(position), { radius: Math.max(accuracy, 0.5), color: "#5aa9ff", weight: 1, fillOpacity: 0.15, interactive: false }).addTo(layer);
+      L.circleMarker(ll(position), { radius: 8, color: "#fff", weight: 3, fillColor: "#0b63c5", fillOpacity: 1, interactive: false }).addTo(layer);
+    }
     const key = `${fitKey}|${zone}`;
     if (fitted.current !== key && lines.length) { fitted.current = key; fit(); } // only re-frame for a new layout, so panning is not undone
     el.current?.classList.toggle("labels-off", map.getZoom() < 16);

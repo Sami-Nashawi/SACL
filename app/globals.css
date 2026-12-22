@@ -15,7 +15,7 @@ a { color:var(--you); }
 :focus-visible { outline:3px solid var(--you); outline-offset:2px; }
 
 /* header: stays at the top while you scroll; padding keeps it clear of the iPhone notch */
-header.app { position:sticky; top:0; z-index:10; display:flex; align-items:center; justify-content:space-between; gap:12px;
+header.app { position:sticky; top:0; z-index:10; scroll-margin-top:80px; display:flex; align-items:center; justify-content:space-between; gap:12px;
   padding:calc(env(safe-area-inset-top) + 10px) max(16px, env(safe-area-inset-right)) 10px max(16px, env(safe-area-inset-left));
   background:color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter:blur(10px); border-bottom:1px solid var(--edge); }
 .brand { font-weight:800; letter-spacing:.01em; display:flex; align-items:center; gap:8px; }
@@ -26,9 +26,12 @@ main { max-width:1000px; margin:0 auto; display:grid; gap:12px; grid-template-co
   padding:12px max(16px, env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
 .alerts { display:contents; }
 @media (min-width:860px) {
-  main { grid-template-columns:380px minmax(0,1fr); align-items:start; }
-  .alerts, .ctl { grid-column:1 / -1; }
-  .plan { grid-column:2; grid-row:3 / span 2; }
+  /* Two columns ONLY on the locate screen. Every other page (home, admin, account, 404) is one
+     full-width column; applying this to all <main> squeezed their cards into the left column. */
+  main.locate { grid-template-columns:380px minmax(0,1fr); align-items:start; max-width:1200px; }
+  main.locate .alerts, main.locate .ctl { grid-column:1 / -1; }
+  main.locate .plan { grid-column:2; grid-row:3 / span 2; }
+  .list { grid-template-columns:1fr 1fr; }
 }
 
 .card { background:var(--card); border:1px solid var(--edge); border-radius:var(--r); padding:16px; }
@@ -106,7 +109,7 @@ details[open] summary::after { content:"–"; }
 .pill.warn { background:color-mix(in srgb, var(--warn) 20%, var(--card)); color:var(--warn); }
 
 /* cable list, admin forms, sign-in */
-.narrow { max-width:420px; margin:0 auto; padding:calc(env(safe-area-inset-top) + 40px) 16px 24px; display:grid; gap:16px; }
+.narrow { max-width:560px; width:100%; margin:0 auto; grid-template-columns:minmax(0,1fr); padding:calc(env(safe-area-inset-top) + 40px) 16px 24px; display:grid; gap:16px; }
 .title { margin:0; font-size:1.6rem; }
 .h2 { margin:0; font-size:1.05rem; }
 .form { display:grid; gap:12px; }
@@ -120,7 +123,7 @@ a.item:active { background:var(--bg); }
 .actions { display:flex; gap:8px; flex-wrap:wrap; margin-top:6px; }
 header .actions { margin:0; }
 .btn.sm { min-height:40px; padding:0 12px; font-size:.9rem; text-decoration:none; }
-.btn.danger { color:var(--bad); }
+.btn.danger { color:var(--bad); border-color:var(--bad); min-height:44px; padding:0 16px; }
 .btn:disabled { opacity:.5; }
 .back { font-size:1.8rem; line-height:1; text-decoration:none; color:var(--ink); padding:0 8px; min-height:var(--tap); display:inline-flex; align-items:center; }
 .title-ellipsis { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -204,3 +207,6 @@ input[type=search] { -webkit-appearance:none; }
 .filerow .btn { flex:none; }
 .missing ul { margin:8px 0; padding-left:18px; font-family:ui-monospace, SFMono-Regular, Menlo, monospace; font-size:.8rem; }
 .missing { text-align:left; font-weight:500; }
+
+main { scroll-padding-top:84px; }
+.alert, .banner { scroll-margin-top:84px; }

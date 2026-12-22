@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import AccountMenu from "@/components/AccountMenu";
 import { EmptyState, ErrorState, ListSkeleton, SlowNote, TopProgress } from "@/components/ui";
 import { cachedList, fetchList, isSavedLayout } from "@/lib/cables-client";
@@ -14,6 +14,7 @@ const fmt = (m: number) => (m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFi
 // Start screen: pick a layout (one drawing with all its lines). Search, or sort by the nearest to where you stand.
 // The list shows instantly from the copy saved on this device and refreshes quietly in the background.
 export default function Home() {
+  useEffect(() => { document.title = "Layouts · Cable Locator"; }, []);
   const res = useResource(fetchList, cachedList);
   const { user } = useSession();
   const [query, setQuery] = useState("");
@@ -52,7 +53,7 @@ export default function Home() {
         <section className="ctl">
           <input type="search" placeholder="Search layouts or lines" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search layouts or lines" />
           <button className={`btn${locating ? " busy" : ""}`} onClick={nearest} disabled={locating}>{me ? "Sorted by nearest. Refresh" : "Nearest to me"}</button>
-          {gpsError && <p role="alert" className="alert">{gpsError}</p>}
+          {gpsError && <p role="alert" className="alert">{gpsError} <button type="button" className="btn sm" onClick={() => setGpsError("")}>Dismiss</button></p>}
           {res.data?.offline && <p className="banner warn">No connection. Showing the layouts saved on this device.</p>}
         </section>
         <section className="list">
@@ -66,14 +67,14 @@ export default function Home() {
           {rows.map(({ l, away }) => (
             <Link key={l.key} href={`/locate/${encodeURIComponent(l.key)}`} className="item fade">
               <b>{l.name}</b>
-              <span className="meta">{l.lines} lines · {fmt(l.lengthM)}{away !== null && ` · about ${fmt(away)} from you`}</span>
+              <span className="meta">{l.lines} {l.lines === 1 ? "line" : "lines"} · {fmt(l.lengthM)}{away !== null && ` · about ${fmt(away)} from you`}</span>
               <span className="chips static">
                 {l.layers.map((x) => <span key={x.layer} className="chip"><span className="swatch" style={{ background: x.color }} />{x.layer || "Other"} <span className="meta">{x.count}</span></span>)}
               </span>
               {typeof window !== "undefined" && isSavedLayout(l.project) && <span className="badge">Saved on this device</span>}
             </Link>
           ))}
-          {res.data && <Link href="/locate/demo" className="item muted"><b>Demo layout</b><span className="meta">Three separate lines to practise with, no site visit needed</span></Link>}
+          {res.data && (!query.trim() || "demo layout practise practice".includes(query.trim().toLowerCase())) && <Link href="/locate/demo" className="item muted"><b>Demo layout</b><span className="meta">Three separate lines to practise with, no site visit needed</span></Link>}
         </section>
       </main>
     </>

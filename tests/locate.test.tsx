@@ -40,6 +40,12 @@ describe("locate screen", () => {
   it("waits for a GPS fix and shows no guidance yet", () => {
     const { container } = screen();
     expect(container.textContent).toContain("Waiting for a GPS fix");
+    // No invented guidance before a real fix: no mode, no distance, no accuracy, no nearby list.
+    expect(container.querySelector(".modetag")).toBeNull();
+    expect(container.querySelector(".dist")).toBeNull();
+    expect(container.textContent).not.toContain("±");
+    expect(container.textContent).not.toContain("Other lines nearby");
+    expect(container.textContent).not.toContain("On line");
   });
 
   it("picks the nearest line and names it (ETC 6 m away, on the left walking west to east)", () => {

@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import AccountMenu from "@/components/AccountMenu";
 import AdminTabs from "@/components/AdminTabs";
 import LayoutUploader from "@/components/LayoutUploader";
@@ -16,6 +16,7 @@ const errorOf = async (res: Response | null, fallback: string) =>
 
 // Admin: add layouts from drawings (see LayoutUploader), and manage saved layouts.
 export default function Admin() {
+  useEffect(() => { document.title = "Manage layouts · Cable Locator"; }, []);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const timers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
 
@@ -73,7 +74,7 @@ export default function Admin() {
             return (
               <div key={l.key} className="item static">
                 <b>{l.name}</b>
-                <span className="meta">{l.lines} lines · {fmt(l.lengthM)} · zone {l.zone}</span>
+                <span className="meta">{l.lines} {l.lines === 1 ? "line" : "lines"} · {fmt(l.lengthM)} · zone {l.zone}</span>
                 <span className="actions">
                   <Link className="btn sm" href={`/locate/${encodeURIComponent(l.key)}`}>Open</Link>
                   {l.project && <button className="btn sm" onClick={() => renameLayout(l.project)}>Rename</button>}
