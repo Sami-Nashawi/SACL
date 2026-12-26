@@ -61,6 +61,47 @@ describe("sheet with linked files", () => {
   });
 });
 
+describe("bound xrefs (AutoCAD Bind, not Insert)", () => {
+  it("reads a bound xref block's entities in place and does not report it missing or linked", () => {
+    // Bind copies the entities into the sheet but keeps the external path on the block definition.
+    const s = file("C057_SHEET.dxf", dxf(
+      block(ET, poly("ET-DUCT", [[0, 0], [60, 0]]) + poly("ET-DUCT", [[0, 50], [2, 50]]), `..\\200 UTILITIES\\${ET}.dwg`),
+      insert(ET, "0", 1000, 2000) + poly("RD_EDGE", [[0, 0], [50, 0]])));
+    const a = analyze([s]);
+    expect(a.missing).toEqual([]);
+    expect(a.files[0]).toMatchObject({ links: 0, found: 0 });
+    expect(a.lines.filter((l) => l.source === "ET")).toHaveLength(2); // even the 2 m line: bound lines are real, not symbols
+    expect(a.lines.find((l) => l.source === "ET")!.pts[0]).toEqual({ e: 1000, n: 2000 }); // placed where the reference says
+  });
+  it("an xref block with no entities is still external and reported missing", () => {
+    const a = analyze([sheet()]);
+    expect(a.missing.map((m) => m.name).sort()).toEqual([ET, IRR].sort());
+    expect(a.files[0]).toMatchObject({ links: 2, found: 0 });
+  });
+  it("a bound block that contains itself does not loop", () => {
+    const s = file("S.dxf", dxf(block(ET, insert(ET, "0", 1, 1) + poly("ET-DUCT", [[0, 0], [60, 0]]), `x\\${ET}.dwg`), insert(ET, "0", 0, 0)));
+    const a = analyze([s]);
+    expect(a.lines).toHaveLength(1); expect(a.missing).toEqual([]);
+  });
+  it("one huge bound source cannot starve the utility sources after it", () => {
+    const lineEnt = (layer: string, i: number) => ({ type: "LINE", layer, vertices: [{ x: i * 20, y: 0 }, { x: i * 20 + 10, y: 0 }] });
+    const huge: SourceFile = { name: "SHEET.dxf", drawing: {
+      entities: [
+        { type: "INSERT", name: "ROAD", layer: "0", position: { x: 0, y: 0 } },
+        { type: "INSERT", name: ET, layer: "0", position: { x: 0, y: 0 } },
+      ],
+      blocks: {
+        ROAD: { xrefPath: "ROAD.dwg", entities: Array.from({ length: 20005 }, (_, i) => lineEnt("RD", i)) },
+        [ET]: { xrefPath: `x\\${ET}.dwg`, entities: [lineEnt("ET-DUCT", 0), lineEnt("ET-DUCT", 1), lineEnt("ET-DUCT", 2)] },
+      },
+    } };
+    const a = analyze([huge]);
+    expect(a.lines.filter((l) => l.source === "ROAD")).toHaveLength(20000); // capped per source
+    expect(a.lines.filter((l) => l.source === "ET")).toHaveLength(3); // utilities after it still read
+    expect(a.missing).toEqual([]);
+  });
+});
+
 describe("links inside links", () => {
   it("follows a file that links another file", () => {
     const inner = file("INNER.dxf", dxf("", poly("P", [[0, 0], [30, 0]])));
