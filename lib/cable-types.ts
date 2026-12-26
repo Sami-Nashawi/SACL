@@ -1,5 +1,5 @@
 import type { Line, Pt } from "./engine";
-import { adminColorOf, categoryOrder, displayLayerName, displayLineName, OTHER_COLOR, utilityCategory } from "./utility";
+import { adminColorOf, categoryOrder, displayLayerName, displayLineName, kindColor, utilityCategory } from "./utility";
 
 export { displayLayerName, displayLineName };
 
@@ -22,7 +22,7 @@ export function layerColors(items: { layer: string; color: string; name: string 
     const shown = displayLayerName(it.layer, it.name);
     const admin = adminColorOf(it.color);
     if (admin) out.set(shown, admin);
-    else if (!out.has(shown)) out.set(shown, utilityCategory(shown)?.color ?? utilityCategory(it.layer)?.color ?? OTHER_COLOR);
+    else if (!out.has(shown)) out.set(shown, utilityCategory(shown)?.color ?? utilityCategory(it.layer)?.color ?? kindColor(shown));
   }
   return out;
 }
@@ -59,7 +59,7 @@ export function groupLayouts(cables: CableSummary[]): Layout[] {
     return {
       key: layoutKey(project), project, name, zone: items[0].zone, lines: items.length,
       lengthM: items.reduce((s, c) => s + c.lengthM, 0),
-      layers: [...counts].map(([layer, count]) => ({ layer, count, color: colors.get(layer) ?? OTHER_COLOR }))
+      layers: [...counts].map(([layer, count]) => ({ layer, count, color: colors.get(layer) ?? kindColor(layer) }))
         .sort((a, b) => categoryOrder(a.layer) - categoryOrder(b.layer) || a.layer.localeCompare(b.layer)),
       minE: Math.min(...items.map((c) => c.minE)), maxE: Math.max(...items.map((c) => c.maxE)),
       minN: Math.min(...items.map((c) => c.minN)), maxN: Math.max(...items.map((c) => c.maxN)),

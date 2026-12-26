@@ -45,7 +45,7 @@ export default function Account() {
               <span className="avatar-lg" aria-hidden="true">{user.name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => Array.from(w)[0].toUpperCase()).join("") || "?"}</span>
               <span className="who2">
                 <b>{user.name}</b>
-                <span className="meta">File no. {user.fileNumber}</span>
+                <span className="meta">{`File no. ${user.fileNumber}`}</span>
               </span>
               <span className="rolechip">{user.role === "admin" ? "Administrator" : "Engineer"}</span>
             </span>

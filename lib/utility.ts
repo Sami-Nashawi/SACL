@@ -29,6 +29,21 @@ export const categoryOrder = (name: string) => {
 };
 export const OTHER_COLOR = "#546e7a"; // grey for unrecognised kinds
 
+// Unrecognised kinds each get their own muted shade, chosen deterministically from
+// the kind name, so "AN-GS 0" and "AN-GS INT" do not look like the same kind while
+// the same kind is the same shade on every screen. Muted on purpose: an unknown
+// kind must never borrow a real utility's bright colour.
+export const UNMAPPED_COLORS = ["#546e7a", "#7a5c48", "#5f7355", "#6a5a7a", "#4f7a72", "#96604a", "#5a6e96", "#7a6a3f"];
+export function unmappedColor(kind: string): string {
+  const name = (kind ?? "").trim().toUpperCase() || "OTHER";
+  let h = 2166136261;
+  for (let i = 0; i < name.length; i++) { h ^= name.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return UNMAPPED_COLORS[(h >>> 0) % UNMAPPED_COLORS.length];
+}
+// The colour a shown kind gets before any admin choice: its category's standard
+// colour, or its own muted shade when unrecognised.
+export const kindColor = (shownKind: string) => categoryColor(shownKind) ?? unmappedColor(shownKind);
+
 const cat = (name: string) => byName.get(name) as UtilityCategory;
 const tokens = (s: string) => s.toUpperCase().split(/[^A-Z0-9]+/).filter(Boolean);
 

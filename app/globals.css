@@ -741,8 +741,15 @@ main.narrow.centered { min-height: calc(100dvh - var(--header-h)); align-content
 }
 .savebar .summary { flex: 1; min-width: 160px; font-weight: 750; color: var(--ink-2); font-size: var(--fs-sm); }
 .savebar .btn.primary { flex: 1; min-width: 200px; }
-/* The existing-layout warning must never hide under the sticky save bar. */
-.existing-warning { scroll-margin-bottom: 150px; margin-bottom: 96px; }
+/* The existing-layout warning must never hide under the sticky save bar: the
+   review reserves a save-bar's height at the bottom so anything can scroll
+   clear of it, and the warning itself keeps clearance on both sides. */
+.reviewwrap { display: grid; gap: var(--s4); padding-bottom: 180px; }
+.existing-warning { scroll-margin-top: calc(var(--header-h) + var(--s4)); scroll-margin-bottom: 190px; }
+.warn-note { color: var(--warn); }
+.pwline { display: flex; align-items: center; gap: var(--s3); flex-wrap: wrap; margin: var(--s2) 0; }
+.temp-password { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 1.05rem; letter-spacing: .04em; padding: var(--s2) var(--s3); background: var(--card); border: 1px solid var(--edge-strong); border-radius: var(--r-md); user-select: all; }
+.banner > p { margin: 0 0 var(--s2); }
 
 /* --------------------------------------------------------------- 8. RESPONSIVE */
 @media (min-width: 640px) {

@@ -122,7 +122,7 @@ describe("utility category mapping", () => {
     expect(layout.layers).toEqual(expect.arrayContaining([
       { layer: "Etisalat", count: 2, color: "#7b1fa2" },
       { layer: "DU", count: 1, color: "#c2185b" }, // saved purple overridden by DU magenta
-      { layer: "AN-GS INT", count: 1, color: "#546e7a" }, // unrecognised is grey, not the saved Gas-amber
+      { layer: "AN-GS INT", count: 1, color: "#5f7355" }, // unrecognised gets its own muted shade, not the saved Gas-amber
       { layer: "AN-GS 0", count: 1, color: "#123456" }, // admin-chosen colour still wins
     ]));
     const lines = toLines(cables);

@@ -7,16 +7,13 @@ import AdminTabs from "@/components/AdminTabs";
 import { apiFetch } from "@/lib/api";
 import { useResource } from "@/lib/use-resource";
 import { EmptyState, ErrorState, ListSkeleton, SlowNote, TopProgress } from "@/components/ui";
-import { Dialog } from "@/components/Dialog";
+import { ConfirmDialog, Dialog } from "@/components/Dialog";
+import { generateTempPassword } from "@/lib/temp-password";
 import { fmtCount } from "@/lib/format";
 
 type U = { id: string; name: string; fileNumber: string; role: "ADMIN" | "ENGINEER"; active: boolean; mustChangePassword: boolean; lastLoginAt: string | null };
 
-// A readable temporary password with no look-alike characters.
-const generate = () => {
-  const chars = "abcdefghjkmnpqrstuvwxyz23456789";
-  return Array.from(crypto.getRandomValues(new Uint32Array(10)), (x) => chars[x % chars.length]).join("");
-};
+const generate = generateTempPassword; // unambiguous, grouped in fours (lib/temp-password.ts)
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "never");
 
 // Admin: create accounts, change roles, disable people who leave, reset passwords.
@@ -35,7 +32,8 @@ export default function Users() {
   const [resetting, setResetting] = useState<U | null>(null);
   const [resetPw, setResetPw] = useState("");
   const [showResetPw, setShowResetPw] = useState(false);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string; password?: string } | null>(null);
+  const [confirm, setConfirm] = useState<{ title: string; text: string; label: string; run: () => void } | null>(null);
   const [busy, setBusy] = useState(false);
 
   const res = useResource(async () => {
@@ -56,18 +54,48 @@ export default function Users() {
   const add = async (e: React.FormEvent) => {
     e.preventDefault(); setBusy(true); setMsg(null);
     const r = await call("/api/users", "POST", { name, fileNumber, role, password });
-    setBusy(false);
     if (r.ok) {
-      setMsg({ ok: true, text: `Account created for file number ${fileNumber.trim().toUpperCase()}. Give them this temporary password privately: ${password}. They will choose their own at first sign-in.` });
-      setName(""); setFileNumber(""); setRole("ENGINEER"); setPassword(""); setShowPw(false); reload();
+      const pw = password, file = fileNumber.trim().toUpperCase();
+      setName(""); setFileNumber(""); setRole("ENGINEER"); setPassword(""); setShowPw(false);
+      await reload(); // fresh list first, then the success banner — no stale cards under it
+      setMsg({ ok: true, password: pw, text: `Account created for file number ${file}. Give them this temporary password privately. They will choose their own at first sign-in.` });
     } else setMsg({ ok: false, text: r.error });
+    setBusy(false);
   };
 
-  const patch = async (u: U, body: object, done?: string) => {
+  const patch = async (u: U, body: object, done?: string, password?: string) => {
     const r = await call(`/api/users/${u.id}`, "PATCH", body);
-    setMsg(r.ok ? (done ? { ok: true, text: done } : null) : { ok: false, text: r.error });
-    if (r.ok) reload();
+    if (r.ok) await reload(); // refresh before announcing, so cards are never stale under the message
+    setMsg(r.ok ? (done ? { ok: true, text: done, password } : null) : { ok: false, text: r.error });
   };
+  const remove = async (u: U) => {
+    const r = await call(`/api/users/${u.id}`, "DELETE", {});
+    if (r.ok) await reload();
+    setMsg(r.ok ? { ok: true, text: `Deleted ${u.name} (file number ${u.fileNumber}).` } : { ok: false, text: r.error });
+  };
+  // Disabling, role changes and deleting ask first — they used to apply on one tap.
+  const askDisable = (u: U) => setConfirm({
+    title: `Disable ${u.name}?`, label: "Disable account",
+    text: `${u.name} (file number ${u.fileNumber}) will be signed out and cannot sign in until you enable the account again.`,
+    run: () => patch(u, { active: false }, `${u.name} is disabled and cannot sign in.`),
+  });
+  const askRole = (u: U) => {
+    const toAdmin = u.role !== "ADMIN";
+    setConfirm({
+      title: toAdmin ? `Make ${u.name} an administrator?` : `Make ${u.name} an engineer?`,
+      label: toAdmin ? "Make administrator" : "Make engineer",
+      text: toAdmin
+        ? `${u.name} will be able to add and delete layouts and manage users, including deleting accounts. They must sign out and sign in again to see the admin pages.`
+        : `${u.name} will lose access to the admin pages and only be able to find cables on site.`,
+      run: () => patch(u, { role: toAdmin ? "ADMIN" : "ENGINEER" },
+        toAdmin ? `${u.name} is now an administrator. They must sign out and sign in again to see the admin pages.` : `${u.name} is now an engineer.`),
+    });
+  };
+  const askDelete = (u: U) => setConfirm({
+    title: `Delete ${u.name}?`, label: "Delete account",
+    text: `Delete the account for ${u.name} (file number ${u.fileNumber}) for good? They will not be able to sign in. This cannot be undone — disable instead if they may come back.`,
+    run: () => remove(u),
+  });
 
   const openEdit = (u: U) => { setEditing(u); setEditName(u.name); setEditFile(u.fileNumber); };
   const submitEdit = async () => {
@@ -83,7 +111,7 @@ export default function Users() {
     if (!resetting || resetPw.length < 8) return;
     const u = resetting, pw = resetPw;
     setResetting(null); setResetPw("");
-    await patch(u, { password: pw }, `Password reset for file number ${u.fileNumber}. Give them this temporary password privately: ${pw}`);
+    await patch(u, { password: pw }, `Password reset for file number ${u.fileNumber}. Give them this temporary password privately.`, pw);
   };
   const personReady = name.trim().length > 0 && fileNumber.trim().length > 0;
 
@@ -118,7 +146,7 @@ export default function Users() {
             <label className="field">Temporary password
               <span className="passrow">
                 <input type={showPw ? "text" : "password"} value={password} onChange={(e) => setPassword(e.target.value)} minLength={8} required autoComplete="off"
-                  placeholder={personReady ? "Generate one, or type your own" : "Enter name and file number first"} disabled={!personReady} />
+                  placeholder={personReady ? "Generate, or type your own" : "Generate after name + file no."} disabled={!personReady} />
                 <button type="button" className="btn sm" disabled={!personReady} onClick={() => { setPassword(generate()); setShowPw(true); }}>Generate</button>
                 <button type="button" className="btn sm" disabled={!password} onClick={() => navigator.clipboard?.writeText(password).catch(() => {})}>Copy</button>
                 <button type="button" className="btn sm" disabled={!password} onClick={() => setShowPw((v) => !v)} aria-label={showPw ? "Hide temporary password" : "Show temporary password"}>{showPw ? "Hide" : "Show"}</button>
@@ -128,7 +156,18 @@ export default function Users() {
           </div>
           <button className={`btn primary${busy ? " busy" : ""}`} type="submit" disabled={busy || !personReady || password.length < 8}>Create account</button>
         </form>
-        {msg && <p role={msg.ok ? "status" : "alert"} className={msg.ok ? "banner ok" : "alert"}>{msg.text}</p>}
+        {msg && (
+          <div role={msg.ok ? "status" : "alert"} className={msg.ok ? "banner ok" : "alert"}>
+            <p>{msg.text}</p>
+            {msg.password && (
+              <p className="pwline">
+                <code className="temp-password">{msg.password}</code>
+                <button type="button" className="btn sm" onClick={() => navigator.clipboard?.writeText(msg.password!).catch(() => {})}>Copy password</button>
+              </p>
+            )}
+            <button type="button" className="btn sm" onClick={() => setMsg(null)}>Dismiss</button>
+          </div>
+        )}
         <section className="list cards">
           <div className="sectionhead spanall">
             <h2 className="h2">People</h2>
@@ -143,7 +182,7 @@ export default function Users() {
                 <span className="avatar-lg" aria-hidden="true">{u.name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => Array.from(w)[0].toUpperCase()).join("") || "?"}</span>
                 <span className="who2">
                   <b>{u.name}{u.id === meId && " (you)"}</b>
-                  <span className="meta">File no. {u.fileNumber}</span>
+                  <span className="meta">{`File no. ${u.fileNumber}`}</span>
                 </span>
               </span>
               <span className="statusline">
@@ -157,14 +196,23 @@ export default function Users() {
                 <button className="btn sm" onClick={() => openEdit(u)}>Edit</button>
                 <button className="btn sm" onClick={() => openReset(u)}>Reset password</button>
                 {u.id !== meId && <>
-                  <button className="btn sm" onClick={() => patch(u, { role: u.role === "ADMIN" ? "ENGINEER" : "ADMIN" }, u.role === "ADMIN" ? `${u.name} is now an engineer.` : `${u.name} is now an administrator. They must sign out and sign in again to see the admin pages.`)}>{u.role === "ADMIN" ? "Make engineer" : "Make admin"}</button>
-                  <span className="spacer" /><button className={`btn sm ${u.active ? "danger" : "ok"}`} onClick={() => patch(u, { active: !u.active })}>{u.active ? "Disable" : "Enable"}</button>
+                  <button className="btn sm" onClick={() => askRole(u)}>{u.role === "ADMIN" ? "Make engineer" : "Make admin"}</button>
+                  <span className="spacer" />
+                  {u.active
+                    ? <button className="btn sm danger" onClick={() => askDisable(u)}>Disable</button>
+                    : <button className="btn sm ok" onClick={() => patch(u, { active: true }, `${u.name} can sign in again.`)}>Enable</button>}
+                  <button className="btn sm danger" onClick={() => askDelete(u)}>Delete</button>
                 </>}
               </span>
             </div>
           ))}
         </section>
       </main>
+      {confirm && (
+        <ConfirmDialog title={confirm.title} text={confirm.text} confirmLabel={confirm.label}
+          onCancel={() => setConfirm(null)}
+          onConfirm={() => { const run = confirm.run; setConfirm(null); run(); }} />
+      )}
       {editing && (
         <Dialog title={`Edit ${editing.name}`} onClose={() => setEditing(null)}>
           <form className="dialogform" onSubmit={(e) => { e.preventDefault(); submitEdit(); }}>

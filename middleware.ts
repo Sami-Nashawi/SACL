@@ -13,7 +13,7 @@ export async function middleware(req: NextRequest) {
       ? NextResponse.json({ error: "Sign in required" }, { status: 401 })
       : NextResponse.redirect(new URL("/login", req.url));
   }
-  if (path.startsWith("/admin") && session.role !== "admin") return NextResponse.redirect(new URL("/", req.url));
+  if (path.startsWith("/admin") && session.role !== "admin") return NextResponse.redirect(new URL("/?denied=admin", req.url)); // dashboard explains why
   if (session.mc && !path.startsWith("/api/") && path !== "/account") return NextResponse.redirect(new URL("/account", req.url));
   return NextResponse.next();
 }

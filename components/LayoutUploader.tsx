@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { fmtCount, fmtLength } from "@/lib/format";
 import { ConfirmDialog } from "@/components/Dialog";
 import PlanPreview from "@/components/PlanPreview";
@@ -11,6 +11,7 @@ import { buildRows, type Meta, type Row } from "@/lib/upload-rows";
 import { drawingsFromZip } from "@/lib/zip";
 import { measure } from "@/lib/cable-types";
 import { apiFetch, friendlyError } from "@/lib/api";
+import { nearDuplicateColor } from "@/lib/colors";
 
 const stem = (name: string) => name.replace(/\.(dwg|dxf)$/i, "");
 
@@ -23,7 +24,7 @@ const round3 = (v: number) => Math.round(v * 1000) / 1000; // mm precision is pl
 
 // Adds a layout from drawings. Choose a sheet together with the drawings it links to (DWG or DXF): they are matched by file name
 // and placed where the sheet says, and anything still missing is listed. Then name each kind of line and save.
-export default function LayoutUploader({ existing, onSaved }: { existing: string[]; onSaved: (project: string) => void }) {
+export default function LayoutUploader({ existing, onSaved }: { existing: string[]; onSaved: (project: string) => void | Promise<void> }) {
   const [files, setFiles] = useState<SourceFile[]>([]);
   const [reading, setReading] = useState("");
   const [problems, setProblems] = useState<string[]>([]);
@@ -133,6 +134,17 @@ export default function LayoutUploader({ existing, onSaved }: { existing: string
   // skips exact duplicates). That is a legitimate choice — resuming a partial
   // save needs it — but it must never happen by accident, so it is called out.
   const existingMatch = existing.find((n) => n.trim().toLowerCase() === layout.trim().toLowerCase());
+  const warningRef = useRef<HTMLParagraphElement>(null);
+  const warnedFor = useRef("");
+  // The sticky save bar sits over the bottom of the screen: when the warning first
+  // appears, bring it to the middle so no line of it hides under the bar.
+  useEffect(() => {
+    if (existingMatch && warnedFor.current !== existingMatch) {
+      warnedFor.current = existingMatch;
+      warningRef.current?.scrollIntoView?.({ block: "center", behavior: "smooth" });
+    }
+    if (!existingMatch) warnedFor.current = "";
+  }, [existingMatch]);
   const looksWrong = chosen.some((r) => r.points.some(([e, n]) => e < 100000 || e > 900000 || n < 0 || n > 10000000));
   const srcs = Object.keys(meta);
   const count = (src: string) => rows.filter((r) => r.src === src).length;
@@ -167,15 +179,16 @@ export default function LayoutUploader({ existing, onSaved }: { existing: string
     await Promise.all(Array.from({ length: Math.min(SAVE_PARALLEL, chunks.length) }, worker));
     setBusy(false); setProgress("");
     if (!failure) {
+      setRows([]); setMeta({}); setFiles([]); setProblems([]);
+      await onSaved(layout); // list refreshed first, then success — no stale cards under the message
       setMsg({ ok: true, text: `Saved ${fmtCount(total)} ${total === 1 ? "line" : "lines"} into "${layout}".` });
-      setRows([]); setMeta({}); setFiles([]); setProblems([]); onSaved(layout);
     } else if (savedRows.length) {
       // Part of the layout is in. Take those rows out of the list so pressing Save
       // again continues with the rest (re-sending them would be skipped anyway).
       const done = new Set(savedRows);
       setRows((rs) => rs.filter((r) => !done.has(r)));
+      await onSaved(layout);
       setMsg({ ok: false, text: `Saved ${fmtCount(savedRows.length)} of ${fmtCount(total)} lines into "${layout}", then stopped: ${failure} Press Save again to continue with the remaining ${fmtCount(total - savedRows.length)} line${total - savedRows.length === 1 ? "" : "s"}.` });
-      onSaved(layout);
     } else setMsg({ ok: false, text: failure });
   };
 
@@ -240,7 +253,7 @@ export default function LayoutUploader({ existing, onSaved }: { existing: string
       {analysis.symbolsIgnored > 0 && <p className="note">Ignored {fmtCount(analysis.symbolsIgnored)} tiny lines inside symbols (under 5 m): they are not utilities.</p>}
 
       {rows.length > 0 && (
-        <>
+        <div className="reviewwrap">
           <div className="stephead">
             <span className="stepnum">2</span>
             <h2 className="h2">Review the lines</h2>
@@ -256,7 +269,7 @@ export default function LayoutUploader({ existing, onSaved }: { existing: string
             </label>
           </div>
           {existingMatch && (
-            <p className="banner warn existing-warning" role="alert">
+            <p ref={warningRef} className="banner warn existing-warning" role="alert">
               <b>“{existingMatch}” already exists.</b> Saving adds these lines into that layout: lines already saved there are skipped, nothing is deleted or overwritten.
               If this is meant to be a separate layout, change the name above first.
             </p>
@@ -284,6 +297,7 @@ export default function LayoutUploader({ existing, onSaved }: { existing: string
                 {meta[src].proposed && <span className="swatch proposed" style={{ background: meta[src].color }} title="Proposed work: dashed on the map" />}
                 <input value={meta[src].label} onChange={(e) => setLabel(src, e.target.value)} aria-label={`Name for kind ${src}`} />
                 <span className="meta">{fmtCount(count(src))}</span>
+                {(() => { const near = nearDuplicateColor(meta[src].color, meta[src].label, srcs.filter((s) => s !== src).map((s) => ({ layer: meta[s].label, color: meta[s].color }))); return near ? <span className="note warn-note" role="status">Very close to {near.layer} — hard to tell apart on the map.</span> : null; })()}
                 {count(src) > 8 && <button type="button" className="btn sm" onClick={() => setOpen((o) => ({ ...o, [src]: !o[src] }))}>{open[src] ? "Hide" : "Show"}</button>}
               </div>
               {(count(src) <= 8 || open[src]) && rows.map((r, i) => r.src !== src ? null : (
@@ -304,7 +318,7 @@ export default function LayoutUploader({ existing, onSaved }: { existing: string
               {busy ? progress || "Saving…" : `Save ${fmtCount(chosen.length)} line${chosen.length === 1 ? "" : "s"}`}
             </button>
           </div>
-        </>
+        </div>
       )}
       {askMissing && (
         <ConfirmDialog title="Linked drawings still missing" confirmLabel="Save anyway"

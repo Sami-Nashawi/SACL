@@ -69,6 +69,18 @@ A sheet layout often links other drawings (external references) instead of conta
 
 **Rule (Sami, 2026-12-26): every version/package update must add an entry here, newest first, saying what was added, fixed or updated in that version. No version ships without its changelog entry.**
 
+### 2026-12-26 — CRUD fixes (`sacl-crud-fixes.zip`)
+Fixed the 3 remaining small bugs plus everything the full CRUD test found:
+- **Delete user:** admins can now delete an account (in-app confirm naming the person). The server refuses deleting yourself or the last administrator. No migration — it is a row delete, so a leftover test account can be removed after deploying.
+- **Temporary passwords:** generated from unambiguous characters only (no 0/O/1/l/I), grouped in fours (`abcd-efgh-jkmn`) to read aloud; the success banner shows it in monospace with **Copy password** and **Dismiss** instead of plain text in a sentence.
+- **Confirms:** Disable, Make admin/engineer and Delete ask first in an in-app dialog (Enable stays one tap).
+- **Admin pages for engineers:** opening /admin as an engineer now lands home with an "Admin access required" message instead of a silent redirect.
+- **Existing-layout warning:** the review reserves a save-bar's height at the bottom and the warning scrolls to mid-screen when it appears, so no line of it hides under the sticky save bar.
+- **Unrecognised kinds** (AN-GS 0, AN-GS INT…) each get their own muted shade, deterministic by name and the same on dashboard, admin, locate, map and uploader; admin-chosen colours still win.
+- **Recolour warning:** picking a colour very close to another kind in the same layout warns it will be hard to tell apart (admin and uploader) — warned, never blocked.
+- **No stale cards:** lists refresh before the success message shows (users, layouts, uploader), so old values no longer flash under it.
+- **Small text fixes:** "File no. 999001" spacing guaranteed; temporary-password placeholder shortened so it is not truncated.
+
 ### 2026-12-26 — Retest fixes (`sacl-retest-fixes.zip`)
 Fixed the 7 remaining bugs from the live retest of the full-test fixes:
 - **Users password buttons:** Generate/Copy/Show/Hide no longer overlap at the field's right edge — they sit beside the field and wrap below it on narrow screens (same fix in the reset-password dialog and login).

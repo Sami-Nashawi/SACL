@@ -1,5 +1,5 @@
 import { utilityColor } from "./colors";
-import { categoryOrder, hasExplicitUtility, isProposedWork, OTHER_COLOR, utilityCategory } from "./utility";
+import { categoryOrder, hasExplicitUtility, isProposedWork, kindColor, utilityCategory } from "./utility";
 import { cleanLayer } from "./dxf";
 import type { SourceLine } from "./drawing";
 
@@ -87,13 +87,18 @@ export function groupLines(lines: SourceLine[], mode: GroupMode): LineGroup[] {
   // drawing name. Otherwise the layer name stands on its own.
   const labelCounts = new Map<string, number>();
   for (const g of byKey.values()) if (!g.category) labelCounts.set(g.label.toLowerCase(), (labelCounts.get(g.label.toLowerCase()) ?? 0) + 1);
-  const groups = [...byKey.entries()].map(([key, g], i) => ({
+  const groups = [...byKey.entries()].map(([key, g], i) => {
+    const label = !g.category && multi && (labelCounts.get(g.label.toLowerCase()) ?? 0) > 1 ? `${g.label} · ${g.source}` : g.label;
+    return {
     key,
-    label: !g.category && multi && (labelCounts.get(g.label.toLowerCase()) ?? 0) > 1 ? `${g.label} · ${g.source}` : g.label,
-    color: g.category ? (utilityCategory(g.category)?.color as string) : OTHER_COLOR, // unrecognised kinds are grey, never a guessed colour
+    label,
+    // Category colour, or the kind's own muted shade when unrecognised (never a
+    // guessed utility colour, and different unknown kinds look different).
+    color: g.category ? (utilityCategory(g.category)?.color as string) : kindColor(label),
     proposed: g.proposed || undefined,
     items: g.items,
-  }));
+    };
+  });
   // Utilities first (in category order), unknown kinds next, drawing furniture last, so
   // the list reads in the order the admin cares about. Alphabetical inside each band.
   const band = (g: LineGroup) => (g.items.every((it) => !it.include) ? 2 : utilityColor(g.label) || g.items.some((it) => utilityColor(clean(it.line))) ? 0 : 1);

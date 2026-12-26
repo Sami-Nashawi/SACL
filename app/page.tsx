@@ -23,6 +23,15 @@ export default function Home() {
   const [me, setMe] = useState<{ lat: number; lon: number } | null>(null);
   const [locating, setLocating] = useState(false);
   const [gpsError, setGpsError] = useState("");
+  const [denied, setDenied] = useState(false);
+  // Sent here by middleware when an engineer opens an admin page: say so instead
+  // of silently landing home, then clean the address bar.
+  useEffect(() => {
+    if (new URLSearchParams(location.search).get("denied") === "admin") {
+      setDenied(true);
+      history.replaceState(null, "", location.pathname);
+    }
+  }, []);
 
   const nearest = () => {
     setLocating(true); setGpsError("");
@@ -60,6 +69,7 @@ export default function Home() {
           <h1 className="pagetitle">Layouts</h1>
           <p className="pagesub">Pick a layout to start locating its utilities on site. Search by layout or line name, or sort by the nearest to where you stand.</p>
         </div>
+        {denied && <p role="alert" className="alert">Admin access required. That page is for administrators — you can open any layout below. <button type="button" className="btn sm" onClick={() => setDenied(false)}>Dismiss</button></p>}
         {res.data && all.length > 0 && (
           <section className="stats" aria-label="Summary">
             <div className="stat accent"><b>{fmtCount(all.length)}</b><span>{all.length === 1 ? "Layout" : "Layouts"}</span></div>

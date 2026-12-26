@@ -112,7 +112,7 @@ describe("colours and grouping", () => {
     expect(colorFor("PWR_CABLE", 0)).toBe("#d32f2f");   // power, not water
     expect(colorFor("AIR VALVE", 0)).not.toBe("#d32f2f"); // "lv" inside "valve" is not low voltage
     expect(colorFor("HOTEL", 3)).not.toBe("#7b1fa2");    // "tel" inside "hotel" is not telecom
-    expect(colorFor("SOMETHING ELSE", 2)).toBe(colorFor("OTHER", 2)); // unknown kinds cycle through a palette by index
+    expect(colorFor("SOMETHING ELSE", 2)).toBe(colorFor("SOMETHING ELSE", 5)); // unknown kinds: deterministic shade by name, not index
   });
   const mk = (id: string, project: string, layer: string, name: string, color = ""): CableFull => ({ id, name, project, layer, color, zone: 40, lengthM: 100, minE: 0, maxE: 1, minN: 0, maxN: 1, updatedAt: "", points: [[0, 0], [1, 1]] });
   it("groups lines into layouts with per-kind counts, and an empty project becomes 'Ungrouped lines'", () => {

@@ -33,7 +33,7 @@ export default function AccountMenu() {
       <div className="menupanel">
         <div className="who">
           <b>{user.name}</b>
-          <span className="meta">File no. {user.fileNumber}</span>
+          <span className="meta">{`File no. ${user.fileNumber}`}</span>
           <span className="rolechip">{user.role === "admin" ? "Administrator" : "Engineer"}</span>
         </div>
         {user.role === "admin" && <><Link href="/admin">Manage layouts</Link><Link href="/admin/users">Users</Link></>}

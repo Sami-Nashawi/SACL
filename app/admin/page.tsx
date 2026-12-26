@@ -14,6 +14,7 @@ import { EmptyState, ErrorState, ListSkeleton, SlowNote, TopProgress } from "@/c
 import { displayLayerName, displayLineName, groupLayouts, layerColors, type CableSummary } from "@/lib/cable-types";
 import { ADMIN_LINES_PAGE, pageAdminLines } from "@/lib/admin-lines";
 import { isProposedKind } from "@/lib/utility";
+import { nearDuplicateColor } from "@/lib/colors";
 
 const errorOf = async (res: Response | null, fallback: string) =>
   res ? (((await res.json().catch(() => ({}))) as { error?: string }).error ?? fallback) : "No connection. Try again.";
@@ -39,17 +40,27 @@ function LayoutLines({ project, cables, colors, kinds, onColor, onRenameLine, on
 }) {
   const [query, setQuery] = useState("");
   const [shown, setShown] = useState(ADMIN_LINES_PAGE);
+  const [picked, setPicked] = useState<Record<string, string>>({}); // colour being chosen, for the near-duplicate warning
+  const colorOf = (x: { layer: string; color: string }) => picked[x.layer] ?? colors.get(x.layer) ?? x.color;
   const { total, rows } = pageAdminLines(cables, query, shown);
   return (
     <details className="sublist">
       <summary>Colours and lines</summary>
-      {kinds.map((x) => (
-        <div key={x.layer} className="layerhead">
-          <input type="color" defaultValue={colors.get(x.layer) ?? x.color} onChange={(e) => onColor(x.layer, e.target.value)} aria-label={`Colour for ${x.layer || "other"}`} />
-          <span className={`swatch${isProposedKind(x.layer) ? " proposed" : ""}`} style={{ background: colors.get(x.layer) ?? x.color }} />
-          <b>{x.layer || "Other"}</b><span className="meta">{fmtCount(x.count)} {x.count === 1 ? "line" : "lines"}</span>
+      {kinds.map((x) => {
+        const near = picked[x.layer] ? nearDuplicateColor(picked[x.layer], x.layer, kinds.map((k) => ({ layer: k.layer, color: colorOf(k) }))) : null;
+        return (
+        <div key={x.layer}>
+          <div className="layerhead">
+            <input type="color" defaultValue={colors.get(x.layer) ?? x.color}
+              onChange={(e) => { setPicked((m) => ({ ...m, [x.layer]: e.target.value })); onColor(x.layer, e.target.value); }}
+              aria-label={`Colour for ${x.layer || "other"}`} />
+            <span className={`swatch${isProposedKind(x.layer) ? " proposed" : ""}`} style={{ background: colorOf(x) }} />
+            <b>{x.layer || "Other"}</b><span className="meta">{fmtCount(x.count)} {x.count === 1 ? "line" : "lines"}</span>
+          </div>
+          {near && <p className="note warn-note" role="status">Very close to the {near.layer || "Other"} colour — the two kinds will be hard to tell apart on the map. It is saved anyway if you keep it.</p>}
         </div>
-      ))}
+        );
+      })}
       <label className="field">Search lines
         <input type="search" value={query} placeholder="e.g. Etisalat 12" aria-label={`Search lines in ${project || "this layout"}`}
           onChange={(e) => { setQuery(e.target.value); setShown(ADMIN_LINES_PAGE); }} />
@@ -92,7 +103,8 @@ export default function Admin() {
 
   const send = async (url: string, method: string, body?: unknown) => {
     const res = await apiFetch(url, { method, headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined }).catch(() => null);
-    if (res?.ok) reload(); else setMsg({ ok: false, text: await errorOf(res, "Something went wrong") });
+    if (res?.ok) await reload(); // fresh cards before any success is shown — no stale flash
+    else setMsg({ ok: false, text: await errorOf(res, "Something went wrong") });
     return !!res?.ok;
   };
   const openRenameLayout = (project: string) => { setDraft(project); setAsk({ kind: "rename-layout", project }); };
@@ -131,7 +143,7 @@ export default function Admin() {
           <p className="pagesub">Add layouts from drawings, then rename, recolour or delete what is saved. Changes apply to everyone.</p>
         </div>
         <AdminTabs active="cables" />
-        <LayoutUploader existing={layouts.map((l) => l.project).filter(Boolean)} onSaved={(project) => { forgetLayout(project); reload(); }} />
+        <LayoutUploader existing={layouts.map((l) => l.project).filter(Boolean)} onSaved={async (project) => { forgetLayout(project); await reload(); }} />
         <section className="list">
           {msg && <p role="alert" className="alert">{msg.text}</p>}
           <div className="sectionhead">
