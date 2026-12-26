@@ -33,6 +33,11 @@ const model = (name) => ({
     if (clash(name, store[name], row)) throw err("P2002", "Unique constraint failed");
     store[name].push(row); return { ...row };
   }),
+  createMany: (a) => lazy(() => {
+    const rows = a.data.map((d) => ({ id: newId(), ...cfg[name].defaults(), ...d, createdAt: new Date(), updatedAt: new Date() }));
+    for (const row of rows) if (clash(name, [...store[name], ...rows.filter((x) => x !== row)], row)) throw err("P2002", "Unique constraint failed");
+    store[name].push(...rows); return { count: rows.length };
+  }),
   update: (a) => lazy(() => {
     const r = store[name].find((x) => matches(x, a.where)); if (!r) throw err("P2025", "Record not found");
     const next = { ...r, ...a.data, updatedAt: new Date() };

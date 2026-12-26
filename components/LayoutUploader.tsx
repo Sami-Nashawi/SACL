@@ -9,9 +9,13 @@ import { partName } from "@/lib/order";
 import { buildRows, type Meta, type Row } from "@/lib/upload-rows";
 import { drawingsFromZip } from "@/lib/zip";
 import { measure } from "@/lib/cable-types";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, friendlyError } from "@/lib/api";
 
 const stem = (name: string) => name.replace(/\.(dwg|dxf)$/i, "");
+
+// A big layout is thousands of lines. Sending them all in one request outlives the
+// request timeout (and the server's), so save in chunks and say how far it got.
+export const SAVE_CHUNK = 500;
 
 // Adds a layout from drawings. Choose a sheet together with the drawings it links to (DWG or DXF): they are matched by file name
 // and placed where the sheet says, and anything still missing is listed. Then name each kind of line and save.
@@ -26,6 +30,7 @@ export default function LayoutUploader({ existing, onSaved }: { existing: string
   const [zone, setZone] = useState(40);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState(""); // "Saving 1,500 of 6,015 lines…" while a big save runs
   const [selected, setSelected] = useState<number | null>(null);
   const [open, setOpen] = useState<Record<string, boolean>>({}); // kinds with many lines stay collapsed until opened
 
@@ -130,14 +135,31 @@ export default function LayoutUploader({ existing, onSaved }: { existing: string
       `${analysis.missing.length} linked drawing${analysis.missing.length > 1 ? "s are" : " is"} still missing.\n\n` +
       `Only ${chosen.length} line${chosen.length === 1 ? "" : "s"} will be saved. The utilities inside the missing drawings will NOT be in this layout.\n\nSave anyway?`)) return;
     setBusy(true); setMsg(null);
-    const res = await apiFetch("/api/cables", { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ project: layout, zone, cables: chosen.map((r) => ({ name: r.name, layer: meta[r.src].label, color: meta[r.src].color, points: r.points })) }) }).catch(() => null);
-    setBusy(false);
-    if (res?.ok) {
-      const j = (await res.json()) as { saved: number };
-      setMsg({ ok: true, text: `Saved ${j.saved} ${j.saved === 1 ? "line" : "lines"} into "${layout}".` });
+    const total = chosen.length;
+    const savedRows: Row[] = [];
+    let failure = "";
+    for (let at = 0; at < total && !failure; at += SAVE_CHUNK) {
+      const chunk = chosen.slice(at, at + SAVE_CHUNK);
+      setProgress(total > SAVE_CHUNK ? `Saving ${savedRows.length.toLocaleString()} of ${total.toLocaleString()} lines…` : "");
+      try {
+        const res = await apiFetch("/api/cables", { method: "POST", headers: { "Content-Type": "application/json" }, timeoutMs: 60000,
+          body: JSON.stringify({ project: layout, zone, cables: chunk.map((r) => ({ name: r.name, layer: meta[r.src].label, color: meta[r.src].color, points: r.points })) }) });
+        if (res.ok) savedRows.push(...chunk);
+        else failure = ((await res.json().catch(() => ({}))) as { error?: string }).error ?? "Could not save.";
+      } catch (e) { failure = friendlyError(e); }
+    }
+    setBusy(false); setProgress("");
+    if (!failure) {
+      setMsg({ ok: true, text: `Saved ${total.toLocaleString()} ${total === 1 ? "line" : "lines"} into "${layout}".` });
       setRows([]); setMeta({}); setFiles([]); setProblems([]); onSaved(layout);
-    } else setMsg({ ok: false, text: res ? (((await res.json().catch(() => ({}))) as { error?: string }).error ?? "Could not save") : "No connection. Try again." });
+    } else if (savedRows.length) {
+      // Part of the layout is in. Take those rows out of the list so pressing Save
+      // again continues with the rest instead of hitting duplicate names.
+      const done = new Set(savedRows);
+      setRows((rs) => rs.filter((r) => !done.has(r)));
+      setMsg({ ok: false, text: `Saved ${savedRows.length.toLocaleString()} of ${total.toLocaleString()} lines into "${layout}", then stopped: ${failure} Press Save again to continue with the remaining ${(total - savedRows.length).toLocaleString()} line${total - savedRows.length === 1 ? "" : "s"}.` });
+      onSaved(layout);
+    } else setMsg({ ok: false, text: failure });
   };
 
   const folderHint = (analysis.missing.find((m) => /[\\/]/.test(m.path))?.path ?? "").replace(/[\\/][^\\/]*$/, "");
@@ -252,7 +274,7 @@ export default function LayoutUploader({ existing, onSaved }: { existing: string
               {layout.trim() ? `Into “${layout.trim()}”` : "Name the layout above"} · {chosen.length} selected
             </span>
             <button className={`btn primary${busy ? " busy" : ""}`} disabled={busy || !layout.trim() || !chosen.length || chosen.some((r) => !r.name.trim())} onClick={save}>
-              {busy ? "Saving…" : `Save ${chosen.length} line${chosen.length === 1 ? "" : "s"}`}
+              {busy ? progress || "Saving…" : `Save ${chosen.length.toLocaleString()} line${chosen.length === 1 ? "" : "s"}`}
             </button>
           </div>
         </>

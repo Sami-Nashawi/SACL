@@ -42,13 +42,15 @@ export async function POST(req: NextRequest) {
   if (!items.every((c) => validPoints(c.points))) return NextResponse.json({ error: "A line has invalid points" }, { status: 400 });
   const taken = await db.cable.findMany({ where: { project, name: { in: names } }, select: { name: true } });
   if (taken.length) return NextResponse.json({ error: `Already in this layout: ${taken.map((t: { name: string }) => t.name).join(", ")}. Rename and try again.` }, { status: 409 });
-  await db.$transaction(items.map((c, i) => db.cable.create({
-    data: {
+  // One bulk insert: a big layout is thousands of lines, and one insert per line
+  // (even in a transaction) takes longer than the request is allowed to live.
+  await db.cable.createMany({
+    data: items.map((c, i) => ({
       name: names[i], project, zone,
       layer: (c.layer ?? "").trim().slice(0, 80),
       color: /^#[0-9a-fA-F]{6}$/.test(c.color ?? "") ? (c.color as string) : "",
       points: c.points as [number, number][], ...measure(c.points as [number, number][]),
-    },
-  })));
+    })),
+  });
   return NextResponse.json({ saved: items.length });
 }

@@ -18,4 +18,5 @@ export async function apiFetch(url: string, init: RequestInit & { timeoutMs?: nu
 
 export const friendlyError = (e: unknown) =>
   e instanceof DOMException && e.name === "AbortError" ? "The server took too long to answer."
+  : e instanceof TypeError ? "No connection. Try again." // fetch itself failed: offline / unreachable, not a slow server
   : e instanceof Error ? e.message : "Something went wrong.";

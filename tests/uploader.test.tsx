@@ -1,9 +1,13 @@
 // The upload screen, driven the way a person uses it: choose a sheet, see what it needs, pick the folder that holds the rest.
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react";
-import LayoutUploader from "@/components/LayoutUploader";
+import LayoutUploader, { SAVE_CHUNK } from "@/components/LayoutUploader";
+import { apiFetch } from "@/lib/api";
 
-vi.mock("@/lib/api", () => ({ apiFetch: vi.fn(async () => ({ ok: true, json: async () => ({ saved: 0 }) })) }));
+vi.mock("@/lib/api", () => ({
+  apiFetch: vi.fn(async () => ({ ok: true, json: async () => ({ saved: 0 }) })),
+  friendlyError: (e: unknown) => e instanceof DOMException && e.name === "AbortError" ? "The server took too long to answer." : e instanceof TypeError ? "No connection. Try again." : e instanceof Error ? e.message : "Something went wrong.",
+}));
 afterEach(cleanup);
 beforeAll(() => { // older test browsers lack File.text()
   if (!File.prototype.text) File.prototype.text = function (this: Blob) { return new Promise<string>((res) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.readAsText(this); }); };
@@ -93,5 +97,47 @@ describe("sheet that links other drawings", () => {
     pick(container, 'input[type=file]:not([webkitdirectory])', [file("broken.dwg", "not really a dwg")]);
     await waitFor(() => expect(container.querySelector("[role=alert]")?.textContent ?? "").toContain("broken.dwg: could not be opened here"));
     expect(container.querySelector("[role=alert]")?.textContent).toContain("Save it as DXF");
+  });
+});
+
+describe("saving a big layout", () => {
+  const mockFetch = vi.mocked(apiFetch);
+  // One drawing with more lines than one save chunk, like the real C057 utilities file.
+  const big = () => file("BIG.dxf", dxf("", Array.from({ length: SAVE_CHUNK + 1 }, (_, i) =>
+    poly("PW", [[358000 + i, 2799000], [358100 + i, 2799000]])).join("")));
+  const okChunk = async (_url: string, init?: { body?: string }) =>
+    ({ ok: true, json: async () => ({ saved: JSON.parse(init?.body ?? "{}").cables?.length ?? 0 }) }) as Response;
+  const saveButton = (c: HTMLElement) => [...c.querySelectorAll("button")].find((b) => /^Save /.test(b.textContent ?? "")) as HTMLButtonElement;
+
+  it("sends lines in chunks with a longer timeout, not one huge request", async () => {
+    mockFetch.mockReset(); mockFetch.mockImplementation(okChunk as never);
+    const { container } = view();
+    pick(container, 'input[type=file]:not([webkitdirectory])', [big()]);
+    await waitFor(() => expect(text(container)).toContain(`Save ${(SAVE_CHUNK + 1).toLocaleString()} lines`));
+    fireEvent.click(saveButton(container));
+    await waitFor(() => expect(text(container)).toContain(`Saved ${(SAVE_CHUNK + 1).toLocaleString()} lines into "BIG".`));
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+    const bodies = mockFetch.mock.calls.map((c) => JSON.parse((c[1] as { body: string }).body));
+    expect(bodies.map((b) => b.cables.length)).toEqual([SAVE_CHUNK, 1]);
+    expect(mockFetch.mock.calls.every((c) => (c[1] as { timeoutMs?: number }).timeoutMs === 60000)).toBe(true);
+  });
+
+  it("a failed chunk keeps the saved part, says so, and retry sends only the rest", async () => {
+    mockFetch.mockReset();
+    mockFetch.mockImplementationOnce(okChunk as never)
+      .mockRejectedValueOnce(new DOMException("aborted", "AbortError"));
+    const { container } = view();
+    pick(container, 'input[type=file]:not([webkitdirectory])', [big()]);
+    await waitFor(() => expect(text(container)).toContain(`Save ${(SAVE_CHUNK + 1).toLocaleString()} lines`));
+    fireEvent.click(saveButton(container));
+    await waitFor(() => expect(text(container)).toContain(`Saved ${SAVE_CHUNK.toLocaleString()} of ${(SAVE_CHUNK + 1).toLocaleString()} lines`));
+    expect(text(container)).toContain("The server took too long to answer."); // timeout, not "No connection"
+    expect(text(container)).toContain("remaining 1 line");
+    expect(text(container)).toContain("Save 1 line"); // saved rows left the list: no duplicate names on retry
+    mockFetch.mockImplementation(okChunk as never);
+    fireEvent.click(saveButton(container));
+    await waitFor(() => expect(text(container)).toContain('Saved 1 line into "BIG".'));
+    const last = JSON.parse((mockFetch.mock.calls.at(-1)?.[1] as { body: string }).body);
+    expect(last.cables).toHaveLength(1);
   });
 });
