@@ -118,12 +118,14 @@ describe("colours and grouping", () => {
   it("groups lines into layouts with per-kind counts, and an empty project becomes 'Ungrouped lines'", () => {
     const g = groupLayouts([mk("1", "A", "ETC", "ETC 1"), mk("2", "A", "ETC", "ETC 2"), mk("3", "A", "IRR", "IRR 1"), mk("4", "", "PW", "PW 1")]);
     expect(g.map((x) => x.name)).toEqual(["A", "Ungrouped lines"]);
-    expect(g[0].lines).toBe(3); expect(g[0].layers.find((x) => x.layer === "ETC")?.count).toBe(2); expect(g[1].key).toBe("__ungrouped");
+    expect(g[0].lines).toBe(3); expect(g[0].layers.find((x) => x.layer === "Etisalat")?.count).toBe(2); expect(g[1].key).toBe("__ungrouped");
   });
-  it("a colour saved on one line wins for its whole kind; lines can still override", () => {
+  it("category standard colour wins over an uploader-guessed saved colour; an admin-marked colour wins over both", () => {
     const cables = [mk("1", "A", "ETC", "ETC 1", "#112233"), mk("2", "A", "ETC", "ETC 2"), mk("3", "A", "IRR", "IRR 1")];
-    expect(layerColors(cables).get("ETC")).toBe("#112233");
-    const lines = toLines(cables); expect(lines[1].color).toBe("#112233"); expect(lines[2].color).toBe("#2e9e4f");
+    expect(layerColors(cables).get("Etisalat")).toBe("#8e44ad");
+    const lines = toLines(cables); expect(lines[1].color).toBe("#8e44ad"); expect(lines[2].color).toBe("#2e9e4f");
+    const recoloured = [mk("1", "A", "ET etisalat DUCT", "ET etisalat DUCT 1", "!#112233"), mk("2", "A", "ET BOX", "ET BOX 1", "#8e44ad")];
+    expect(layerColors(recoloured).get("Etisalat")).toBe("#112233");
   });
   it("measure() gives length and bounding box", () => {
     expect(measure([[0, 0], [3, 4], [3, 14]])).toEqual({ lengthM: 15, minE: 0, maxE: 3, minN: 0, maxN: 14 });

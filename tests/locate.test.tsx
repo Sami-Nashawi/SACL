@@ -48,10 +48,10 @@ describe("locate screen", () => {
     expect(container.textContent).not.toContain("On line");
   });
 
-  it("picks the nearest line and names it (ETC 6 m away, on the left walking west to east)", () => {
+  it("picks the nearest line and names it (Etisalat 6 m away, on the left walking west to east)", () => {
     const { container } = screen();
     standAt(0, 0);
-    expect(target(container)).toBe("ETC 1");
+    expect(target(container)).toBe("Etisalat 1");
     expect(mode(container)).toBe("FOLLOW");
     expect(text(container, ".dist")).toContain("6.0 m");
     expect(text(container, ".label")).toBe("Move left");
@@ -69,22 +69,22 @@ describe("locate screen", () => {
   it("switches to the new nearest line when you walk to it", () => {
     const { container } = screen();
     standAt(0, 0);
-    expect(target(container)).toBe("ETC 1");
+    expect(target(container)).toBe("Etisalat 1");
     standAt(0, -30);
-    expect(target(container)).toBe("IRR 1");
+    expect(target(container)).toBe("Irrigation 1");
     standAt(45, -40);
-    expect(target(container)).toBe("PW 1");
+    expect(target(container)).toBe("Water 1");
   });
 
   it("does not flicker between two lines of similar distance (3 m rule)", () => {
     const { container } = screen();
-    standAt(0, 0);                       // target ETC 1
-    standAt(0, -11);                     // ETC about 17 m, IRR about 16 m: not 3 m closer
-    expect(target(container)).toBe("ETC 1");
+    standAt(0, 0);                       // target Etisalat 1
+    standAt(0, -11);                     // Etisalat about 17 m, IRR about 16 m: not 3 m closer
+    expect(target(container)).toBe("Etisalat 1");
     standAt(0, -14);                     // IRR now clearly closer
-    expect(target(container)).toBe("IRR 1");
-    standAt(0, -11);                     // back in the middle: stays on IRR
-    expect(target(container)).toBe("IRR 1");
+    expect(target(container)).toBe("Irrigation 1");
+    standAt(0, -11);                     // back in the middle: stays on Irrigation
+    expect(target(container)).toBe("Irrigation 1");
   });
 
   it("Find to Follow at 10 m, stays Follow until 15 m, then back to Find", () => {
@@ -102,22 +102,22 @@ describe("locate screen", () => {
   it("locks onto a line from 'Other lines nearby', stays on it, and unlocks", () => {
     const { container } = screen();
     standAt(0, 0);
-    const pw = [...container.querySelectorAll(".nearrow")].find((b) => b.textContent?.includes("PW 1")) ?? null;
+    const pw = [...container.querySelectorAll(".nearrow")].find((b) => b.textContent?.includes("Water 1")) ?? null;
     click(pw);
-    expect(target(container)).toBe("PW 1");
+    expect(target(container)).toBe("Water 1");
     expect(container.textContent).toContain("Locked");
-    standAt(0, -30);                     // right on top of IRR 1, but locked to PW 1
-    expect(target(container)).toBe("PW 1");
+    standAt(0, -30);                     // right on top of IRR 1, but locked to Water 1
+    expect(target(container)).toBe("Water 1");
     click([...container.querySelectorAll("button")].find((b) => b.textContent?.includes("Locked")) ?? null);
-    expect(target(container)).toBe("IRR 1");
+    expect(target(container)).toBe("Irrigation 1");
     expect(container.textContent).toContain("Auto");
   });
 
   it("locks when a line is tapped on the map", () => {
     const { container } = screen();
     standAt(0, 0);
-    click(container.querySelector('[data-tap="IRR 1"]'));
-    expect(target(container)).toBe("IRR 1");
+    click(container.querySelector('[data-tap="Irrigation 1"]'));
+    expect(target(container)).toBe("Irrigation 1");
     expect(container.querySelector("[data-testid=map]")?.getAttribute("data-target")).toBe("demo-irr");
   });
 
@@ -125,18 +125,18 @@ describe("locate screen", () => {
     const { container } = screen();
     standAt(0, 0);
     const chip = (name: string) => [...container.querySelectorAll(".chips .chip")].find((b) => b.textContent?.startsWith(name)) ?? null;
-    click(chip("ETC"));
-    expect(container.querySelector("[data-testid=map]")?.getAttribute("data-lines")).toBe("IRR 1,PW 1");
-    expect(target(container)).toBe("IRR 1");        // nearest of what is left
-    click(chip("IRR")); click(chip("PW"));
+    click(chip("Etisalat"));
+    expect(container.querySelector("[data-testid=map]")?.getAttribute("data-lines")).toBe("Irrigation 1,Water 1");
+    expect(target(container)).toBe("Irrigation 1");        // nearest of what is left
+    click(chip("Irrigation")); click(chip("Water"));
     expect(container.textContent).toContain("All kinds of lines are hidden");
-    click(chip("ETC"));
-    expect(target(container)).toBe("ETC 1");        // shown again
+    click(chip("Etisalat"));
+    expect(target(container)).toBe("Etisalat 1");        // shown again
   });
 
   it("warns when a second line is very close", () => {
     const { container } = screen();
-    standAt(0, -13.5);                   // ETC about 19.5 m, IRR about 13.6 m: no warning
+    standAt(0, -13.5);                   // Etisalat about 19.5 m, IRR about 13.6 m: no warning
     expect(container.textContent).not.toContain("is also very close");
     standAt(48, -10);                    // between PW and the others? PW is 4 m east here
     expect(container.querySelector(".banner.warn")?.textContent ?? "").toBeDefined();

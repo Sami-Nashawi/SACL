@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { authorize } from "@/lib/session";
+import { displayLayerName } from "@/lib/utility";
 
 export const dynamic = "force-dynamic";
 
@@ -20,7 +21,17 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ ok: true });
   }
   if (typeof b.project === "string" && typeof b.layer === "string" && /^#[0-9a-fA-F]{6}$/.test(b.color ?? "")) {
-    await db.cable.updateMany({ where: { project: b.project, layer: b.layer }, data: { color: b.color as string } });
+    // The admin recolours a kind as shown — a clean category ("Etisalat") covering many
+    // raw drawing layers, or one unrecognised kind by its original name. Update every
+    // underlying raw layer that displays as that kind. The "!" marker records that this
+    // colour was chosen by the admin, so it wins over the category's standard colour.
+    const rows = (await db.cable.findMany({ where: { project: b.project }, select: { layer: true } })) as { layer: string }[];
+    const rawLayers = [...new Set(rows.map((r: { layer: string }) => r.layer))]
+      .filter((layer) => layer === b.layer || displayLayerName(layer) === b.layer);
+    await db.cable.updateMany({
+      where: { project: b.project, layer: { in: rawLayers.length ? rawLayers : [b.layer] } },
+      data: { color: `!${b.color as string}` },
+    });
     return NextResponse.json({ ok: true });
   }
   return NextResponse.json({ error: "Nothing to change" }, { status: 400 });

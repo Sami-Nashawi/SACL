@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { authorize } from "@/lib/session";
 import { measure } from "@/lib/cable-types";
+import { utilityCategory } from "@/lib/utility";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60; // a chunk of a big layout can be slow to write; give it the full minute
@@ -50,7 +51,11 @@ export async function POST(req: NextRequest) {
     data: items.map((c, i) => ({
       name: names[i], project, zone,
       layer: (c.layer ?? "").trim().slice(0, 80),
-      color: /^#[0-9a-fA-F]{6}$/.test(c.color ?? "") ? (c.color as string) : "",
+      // A colour the admin picked in the uploader that differs from the category's
+      // standard colour is marked admin-chosen ("!#...") so it is kept on screen.
+      color: /^#[0-9a-fA-F]{6}$/.test(c.color ?? "")
+        ? (utilityCategory((c.layer ?? "").trim()) && utilityCategory((c.layer ?? "").trim())?.color !== (c.color as string).toLowerCase() ? `!${c.color as string}` : (c.color as string))
+        : "",
       points: c.points as [number, number][], ...measure(c.points as [number, number][]),
     })),
   });

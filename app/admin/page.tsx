@@ -10,7 +10,7 @@ import { apiFetch } from "@/lib/api";
 import { cachedList, fetchList, forgetLayout } from "@/lib/cables-client";
 import { useResource } from "@/lib/use-resource";
 import { EmptyState, ErrorState, ListSkeleton, SlowNote, TopProgress } from "@/components/ui";
-import { groupLayouts, layerColors, type CableSummary } from "@/lib/cable-types";
+import { displayLayerName, displayLineName, groupLayouts, layerColors, type CableSummary } from "@/lib/cable-types";
 
 const errorOf = async (res: Response | null, fallback: string) =>
   res ? (((await res.json().catch(() => ({}))) as { error?: string }).error ?? fallback) : "No connection. Try again.";
@@ -39,11 +39,12 @@ export default function Admin() {
     if (confirm(`Delete the layout "${name}" and all its lines, for everyone?`) && (await send(`/api/layouts?name=${encodeURIComponent(project)}`, "DELETE"))) forgetLayout(project);
   };
   const renameLine = async (c: CableSummary) => {
-    const name = prompt("New name for this line", c.name);
-    if (name && name !== c.name && (await send(`/api/cables/${c.id}`, "PATCH", { name }))) forgetLayout(c.project);
+    const shown = displayLineName(c.name, c.layer);
+    const name = prompt("New name for this line", shown);
+    if (name && name !== shown && name !== c.name && (await send(`/api/cables/${c.id}`, "PATCH", { name }))) forgetLayout(c.project);
   };
   const deleteLine = async (c: CableSummary) => {
-    if (confirm(`Delete "${c.name}" for everyone?`) && (await send(`/api/cables/${c.id}`, "DELETE"))) forgetLayout(c.project);
+    if (confirm(`Delete "${displayLineName(c.name, c.layer)}" for everyone?`) && (await send(`/api/cables/${c.id}`, "DELETE"))) forgetLayout(c.project);
   };
   // Colour pickers fire while you drag, so wait until you stop before saving.
   const changeColor = (project: string, layer: string, color: string) => {
@@ -99,8 +100,8 @@ export default function Admin() {
                   ))}
                   {mine.map((c) => (
                     <div key={c.id} className="cablerow lines">
-                      <span className="swatch" style={{ background: c.color || colors.get(c.layer) }} />
-                      <span>{c.name} <span className="meta">{fmtLength(c.lengthM)}</span></span>
+                      <span className="swatch" style={{ background: colors.get(displayLayerName(c.layer)) }} />
+                      <span>{displayLineName(c.name, c.layer)} <span className="meta">{fmtLength(c.lengthM)}</span></span>
                       <span className="actions">
                         <button className="btn sm" onClick={() => renameLine(c)}>Rename</button>
                         <button className="btn sm danger" onClick={() => deleteLine(c)}>Delete</button>

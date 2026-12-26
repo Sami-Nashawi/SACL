@@ -21,7 +21,7 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
   if (name !== undefined) { if (!name.trim() || name.length > 120) return NextResponse.json({ error: "Invalid name" }, { status: 400 }); data.name = name.trim(); }
   if (project !== undefined) data.project = project.trim().slice(0, 80);
   if (layer !== undefined) data.layer = layer.trim().slice(0, 80);
-  if (color !== undefined && /^#[0-9a-fA-F]{6}$/.test(color)) data.color = color;
+  if (color !== undefined && /^#[0-9a-fA-F]{6}$/.test(color)) data.color = `!${color}`; // admin-chosen: wins over the standard category colour
   try {
     await db.cable.update({ where: { id: (await params).id }, data });
     return NextResponse.json({ ok: true });

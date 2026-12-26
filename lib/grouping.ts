@@ -1,4 +1,5 @@
 import { colorFor, utilityColor } from "./colors";
+import { categoryOrder, utilityCategory } from "./utility";
 import { cleanLayer } from "./dxf";
 import type { SourceLine } from "./drawing";
 
@@ -52,27 +53,35 @@ export function autoGroupMode(lines: SourceLine[]): GroupMode {
 
 export function groupLines(lines: SourceLine[], mode: GroupMode): LineGroup[] {
   const multi = new Set(lines.map((l) => l.source)).size > 1;
-  const byKey = new Map<string, { label: string; source: string; hint: string; items: LineGroup["items"] }>();
+  type Group = { label: string; source: string; hint: string; category: string | null; items: LineGroup["items"] };
+  const byKey = new Map<string, Group>();
   for (const line of lines) {
     const layer = clean(line);
-    const key = mode === "file" ? line.source : `${line.source}|${layer.toLowerCase()}`;
-    const label = mode === "file" || GENERIC.test(layer) ? line.source : layer;
-    const group = byKey.get(key) ?? { label, source: line.source, hint: `${label} ${layer} ${line.source}`, items: [] };
+    // Clean utility category: read the layer first ("Etisalat Future Duct" inside the
+    // water drawing is still Etisalat), then the drawing name for layers that say
+    // nothing ("PIPE" in IRR, "16m Ex 2x600 HPS" in ST). Lines of one category merge
+    // into one kind — "ET etisalat DUCT" and "ET BOX" are both just Etisalat on site.
+    // Unrecognised layers keep their own kind and original name.
+    const category = isNonUtilityLayer(line.layer ?? "0") ? null
+      : utilityCategory(layer) ?? utilityCategory(line.source);
+    const key = category ? `cat:${category.name}` : mode === "file" ? line.source : `${line.source}|${layer.toLowerCase()}`;
+    const label = category ? category.name : mode === "file" || GENERIC.test(layer) ? line.source : layer;
+    const group = byKey.get(key) ?? { label, source: line.source, hint: `${label} ${layer} ${line.source}`, category: category?.name ?? null, items: [] };
     group.items.push({ line, include: !isNonUtilityLayer(line.layer ?? "0") });
     byKey.set(key, group);
   }
-  // The same layer name in two drawings (existing in one, proposed in another) stays two kinds,
-  // told apart by the drawing name. Otherwise the layer name stands on its own: "PW", not "WA-SE · PW".
+  // The same unrecognised layer name in two drawings stays two kinds, told apart by the
+  // drawing name. Otherwise the layer name stands on its own.
   const labelCounts = new Map<string, number>();
-  for (const g of byKey.values()) labelCounts.set(g.label.toLowerCase(), (labelCounts.get(g.label.toLowerCase()) ?? 0) + 1);
+  for (const g of byKey.values()) if (!g.category) labelCounts.set(g.label.toLowerCase(), (labelCounts.get(g.label.toLowerCase()) ?? 0) + 1);
   const groups = [...byKey.entries()].map(([key, g], i) => ({
     key,
-    label: multi && (labelCounts.get(g.label.toLowerCase()) ?? 0) > 1 ? `${g.label} · ${g.source}` : g.label,
-    color: colorFor(g.hint, i),
+    label: !g.category && multi && (labelCounts.get(g.label.toLowerCase()) ?? 0) > 1 ? `${g.label} · ${g.source}` : g.label,
+    color: g.category ? (utilityCategory(g.category)?.color as string) : colorFor(g.hint, i),
     items: g.items,
   }));
-  // Utilities first, unknown kinds next, drawing furniture last, so the list reads in the order
-  // the admin cares about. Alphabetical inside each band.
+  // Utilities first (in category order), unknown kinds next, drawing furniture last, so
+  // the list reads in the order the admin cares about. Alphabetical inside each band.
   const band = (g: LineGroup) => (g.items.every((it) => !it.include) ? 2 : utilityColor(g.label) || g.items.some((it) => utilityColor(clean(it.line))) ? 0 : 1);
-  return groups.sort((a, b) => band(a) - band(b) || a.label.localeCompare(b.label));
+  return groups.sort((a, b) => band(a) - band(b) || categoryOrder(a.label) - categoryOrder(b.label) || a.label.localeCompare(b.label));
 }

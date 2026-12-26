@@ -55,7 +55,7 @@ describe("sheet that links other drawings", () => {
     expect(container.querySelector('[role=alert]')).toBeNull();                              // the junk files were never opened
     await waitFor(() => expect(text(container)).toContain("7 lines in 4 kinds"));             // the sheet 1 + irrigation 2 + Etisalat 3 + du 1
     const names = [...container.querySelectorAll(".layerhead input:not([type])")].map((i) => (i as HTMLInputElement).value);
-    expect(names.sort()).toEqual(["DU", "ET", "IRR", "SHEET"].sort());
+    expect(names.sort()).toEqual(["DU", "Etisalat", "Irrigation", "SHEET"].sort());
   });
 
   it("says so clearly when the folder does not contain what the sheet needs", async () => {
@@ -87,7 +87,7 @@ describe("sheet that links other drawings", () => {
     pick(container, 'input[type=file]:not([webkitdirectory])', [sheet, util]);
     await waitFor(() => expect(text(container)).toContain("3 lines in 3 kinds"));
     const names = [...container.querySelectorAll(".layerhead input:not([type])")].map((i) => (i as HTMLInputElement).value);
-    expect(names).toEqual(["ETC_DUCT", "PW", "RD_EDGE"]); // utilities first, road edge last
+    expect(names).toEqual(["Etisalat", "Water", "RD_EDGE"]); // utilities first, road edge last
     expect(text(container)).toContain("1 unticked because their layer is not a utility");
     expect(text(container)).toContain("Save 2 lines"); // the road edge is not saved unless ticked
   });
