@@ -25,12 +25,20 @@ export function colorDistance(a: string, b: string): number {
   return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]);
 }
 
-export const NEAR_COLOR_DISTANCE = 70;
+export const NEAR_COLOR_DISTANCE = 45; // only truly hard-to-tell-apart colours warn; muted unknown shades sit ~60 from Sewerage brown and must not warn by default
 
-// The first other kind whose colour is very close to the chosen one, or null.
+// The NEAREST other kind whose colour is very close to the chosen one, or null.
+// (First-within-threshold named the wrong kind live: AN-GS 0 set 1 step from
+// AN-GS INT warned about Irrigation, which merely came first in the list.)
 // Recolouring warns about this but never blocks: the choice stays the admin's.
 export function nearDuplicateColor<T extends { layer: string; color: string }>(
   chosen: string, selfLayer: string, others: T[],
 ): T | null {
-  return others.find((o) => o.layer !== selfLayer && colorDistance(chosen, o.color) < NEAR_COLOR_DISTANCE) ?? null;
+  let best: T | null = null, bestD = NEAR_COLOR_DISTANCE;
+  for (const o of others) {
+    if (o.layer === selfLayer) continue;
+    const d = colorDistance(chosen, o.color);
+    if (d < bestD) { best = o; bestD = d; }
+  }
+  return best;
 }

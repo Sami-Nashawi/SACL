@@ -69,6 +69,10 @@ A sheet layout often links other drawings (external references) instead of conta
 
 **Rule (Sami, 2026-12-26): every version/package update must add an entry here, newest first, saying what was added, fixed or updated in that version. No version ships without its changelog entry.**
 
+### 2026-12-26 — Colour warning fix (`sacl-colour-warning-fix.zip`)
+- Recolour near-duplicate warning now names the **nearest** kind, not the first within threshold (live bug: AN-GS 0 set 1 step from AN-GS INT warned about Irrigation).
+- Warning threshold tightened (70 → 45) so default muted unknown-kind shades no longer warn against Sewerage/Irrigation; only truly hard-to-tell-apart colours warn. Still never blocks.
+
 ### 2026-12-26 — CRUD fixes (`sacl-crud-fixes.zip`)
 Fixed the 3 remaining small bugs plus everything the full CRUD test found:
 - **Delete user:** admins can now delete an account (in-app confirm naming the person). The server refuses deleting yourself or the last administrator. No migration — it is a row delete, so a leftover test account can be removed after deploying.

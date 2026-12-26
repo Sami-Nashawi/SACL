@@ -70,4 +70,17 @@ describe("near-duplicate recolour warning", () => {
     expect(colorDistance("#000000", "#ffffff")).toBeGreaterThan(400);
     expect(colorDistance("bad", "#ffffff")).toBe(Infinity);
   });
+  it("names the NEAREST kind, not the first within threshold (live bug)", () => {
+    // Irrigation comes first and is within the old 70 threshold, but AN-GS INT
+    // is 1 step away — the warning must name AN-GS INT.
+    const live = [
+      { layer: "Irrigation", color: "#2e7d32" },
+      { layer: "Sewerage", color: "#6d4c41" },
+      { layer: "AN-GS INT", color: "#5f7355" },
+    ];
+    expect(nearDuplicateColor("#5f7356", "AN-GS 0", live)?.layer).toBe("AN-GS INT");
+    // Default muted shades must not warn against Sewerage/Irrigation.
+    expect(nearDuplicateColor("#6a5a7a", "AN-GS 0", live)).toBeNull();
+    expect(nearDuplicateColor("#5f7355", "AN-GS INT", live)).toBeNull();
+  });
 });
