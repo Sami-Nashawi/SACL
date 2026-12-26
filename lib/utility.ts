@@ -7,17 +7,17 @@
 export type UtilityCategory = { name: string; color: string };
 
 export const UTILITY_CATEGORIES: UtilityCategory[] = [
-  { name: "Electrical", color: "#e53935" },       // red
-  { name: "Street Light", color: "#fb8c00" },     // orange
-  { name: "Etisalat", color: "#8e44ad" },         // purple (ET / ETC)
-  { name: "DU", color: "#d81b60" },               // magenta, distinct from Etisalat
-  { name: "Telephone", color: "#7e57c2" },        // violet
-  { name: "Water", color: "#1e88e5" },            // blue
-  { name: "Irrigation", color: "#2e9e4f" },       // green
-  { name: "Sewerage", color: "#8d6e63" },         // brown
-  { name: "Storm Water", color: "#00acc1" },      // teal/cyan
-  { name: "Gas", color: "#f9a825" },              // yellow
-  { name: "District Cooling", color: "#26c6da" }, // cyan
+  { name: "Electrical", color: "#d32f2f" },       // red
+  { name: "Street Light", color: "#ef6c00" },     // orange
+  { name: "Etisalat", color: "#7b1fa2" },         // purple (ET / ETC)
+  { name: "DU", color: "#c2185b" },               // magenta-pink, distinct from Electrical red
+  { name: "Telephone", color: "#00838f" },        // dark cyan, distinct from Etisalat purple
+  { name: "Water", color: "#1565c0" },            // deep blue
+  { name: "Irrigation", color: "#2e7d32" },       // green
+  { name: "Sewerage", color: "#6d4c41" },         // brown
+  { name: "Storm Water", color: "#29b6f6" },      // light sky blue, distinct from Water
+  { name: "Gas", color: "#fdd835" },              // bright yellow, distinct from Street Light orange
+  { name: "District Cooling", color: "#4dd0e1" }, // pale cyan
   { name: "Traffic", color: "#3949ab" },          // indigo
 ];
 const byName = new Map(UTILITY_CATEGORIES.map((c) => [c.name, c]));
@@ -133,9 +133,23 @@ export function utilityCategory(rawLayer: string): UtilityCategory | null {
 
 // What a kind is called on screen: its clean category, or its original name when
 // unrecognised (so nothing is hidden), or "Other" for a blank layer.
-export function displayLayerName(rawLayer: string): string {
-  return utilityCategory(rawLayer)?.name ?? ((rawLayer ?? "").trim() || "Other");
+export function displayLayerName(rawLayer: string, lineName?: string): string {
+  const raw = (rawLayer ?? "").trim();
+  const category = utilityCategory(raw);
+  if (category) {
+    // Proposed work stays visibly proposed on site (striped chip, dashed map line),
+    // not silently merged into the existing utility.
+    return /\(Proposed\)$/i.test(raw) ? `${category.name} (Proposed)` : category.name;
+  }
+  // A blank/generic saved layer ("Other", "0") with a telling line name ("ETC 1",
+  // "Etisalat 1") shows that utility instead of a misleading grey "Other".
+  if ((!raw || /^(other|0)$/i.test(raw)) && lineName) {
+    const fromName = utilityCategory(lineName);
+    if (fromName) return fromName.name;
+  }
+  return raw || "Other";
 }
+export const isProposedKind = (shownKind: string) => /\(Proposed\)$/i.test(shownKind ?? "");
 
 // A line's display name. Auto-named lines carry the raw kind ("ET etisalat DUCT 12");
 // those become "Etisalat 12". A name the admin renamed by hand does not match the auto
@@ -143,10 +157,11 @@ export function displayLayerName(rawLayer: string): string {
 export function displayLineName(name: string, rawLayer: string): string {
   const category = utilityCategory(rawLayer);
   const layer = (rawLayer ?? "").trim();
-  if (!category || !layer || category.name === layer) return name;
-  if (name === layer) return category.name;
+  const shown = category ? displayLayerName(layer) : null;
+  if (!category || !layer || shown === layer) return name;
+  if (name === layer) return shown as string;
   const m = name.startsWith(layer) ? name.slice(layer.length).match(/^\s*-?\s*(?:part\s*)?(\d+)$/i) : null;
-  return m ? `${category.name} ${m[1]}` : name;
+  return m ? `${shown} ${m[1]}` : name;
 }
 
 // Admin-chosen colours are stored with a "!" marker ("!#123456") so they can be told

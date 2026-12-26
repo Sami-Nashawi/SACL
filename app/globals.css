@@ -794,3 +794,44 @@ main.narrow.centered { min-height: calc(100dvh - var(--header-h)); align-content
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* Full-test fixes: in-app dialogs, chip scroll hint, proposed swatches, map chrome. */
+.dialogback {
+  position: fixed; inset: 0; z-index: 90; display: grid; place-items: center;
+  padding: var(--s4); background: rgba(4, 10, 7, .68); backdrop-filter: blur(4px);
+}
+.dialog {
+  width: min(480px, 100%); display: grid; gap: var(--s4);
+  background: var(--card-2); border: 1px solid var(--edge-strong); border-radius: var(--r-lg);
+  padding: var(--s5); box-shadow: var(--shadow-lg); animation: fadein var(--t-fast) both;
+}
+.dialogform { display: grid; gap: var(--s4); }
+.dialogactions { justify-content: flex-end; flex-wrap: wrap; }
+.chips-wrap { position: relative; }
+.chips-wrap::after {
+  content: ""; position: absolute; top: 0; right: 0; bottom: var(--s2); width: 44px;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, var(--card));
+}
+.chips { padding-right: 40px; }
+.chip.allchip { border-color: color-mix(in srgb, var(--cable) 55%, var(--edge)); }
+.chip.allchip[aria-pressed="true"] { background: color-mix(in srgb, var(--cable) 16%, var(--card-2)); }
+.swatch.proposed {
+  border-radius: 4px;
+  background-image: repeating-linear-gradient(45deg, rgba(255,255,255,.85) 0 2px, transparent 2px 5px) !important;
+  background-blend-mode: overlay;
+}
+.hero, .compass { scroll-margin-top: calc(var(--header-h) + var(--s4)); }
+.maploading {
+  position: absolute; left: 50%; top: var(--s3); transform: translateX(-50%); z-index: 500;
+  font-size: var(--fs-xs); font-weight: 800; color: var(--ink-2);
+  background: color-mix(in srgb, var(--card) 92%, transparent); border: 1px solid var(--edge-strong);
+  padding: 5px 12px; border-radius: var(--r-pill); pointer-events: none;
+}
+.leaflet-bar { border: 1px solid var(--edge-strong) !important; box-shadow: var(--shadow-md) !important; border-radius: var(--r-sm) !important; overflow: hidden; }
+.leaflet-bar a {
+  background: color-mix(in srgb, var(--card) 94%, transparent) !important; color: var(--ink) !important;
+  border-bottom-color: var(--edge) !important; width: 40px !important; height: 40px !important; line-height: 40px !important;
+}
+.leaflet-bar a.leaflet-disabled { color: var(--faint) !important; }
+.leaflet-container { background: #14201a; }

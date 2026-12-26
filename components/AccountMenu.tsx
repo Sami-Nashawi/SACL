@@ -9,11 +9,19 @@ export default function AccountMenu() {
   const { user, signOut } = useSession();
   const box = useRef<HTMLDetailsElement>(null);
 
-  // Close the menu when you tap anywhere else.
+  // Close the menu on an outside tap, Escape, or scrolling the page.
   useEffect(() => {
-    const close = (e: MouseEvent) => { if (box.current?.open && !box.current.contains(e.target as Node)) box.current.open = false; };
+    const shut = () => { if (box.current?.open) box.current.open = false; };
+    const close = (e: MouseEvent) => { if (box.current?.open && !box.current.contains(e.target as Node)) shut(); };
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") shut(); };
     document.addEventListener("click", close);
-    return () => document.removeEventListener("click", close);
+    document.addEventListener("keydown", key);
+    window.addEventListener("scroll", shut, { passive: true });
+    return () => {
+      document.removeEventListener("click", close);
+      document.removeEventListener("keydown", key);
+      window.removeEventListener("scroll", shut);
+    };
   }, []);
 
   if (!user) return null;

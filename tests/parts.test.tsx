@@ -23,9 +23,9 @@ afterEach(cleanup);
 
 const mk = (id: string, name: string, layer: string, color: string, off: [number, number][]): Line => ({ id, name, layer, color, pts: off.map(([e, n]) => ({ e: O.e + e, n: O.n + n })) });
 const LINES = [
-  mk("etc", "ETC 1", "ETC", "#8e44ad", [[-60, 8], [200, 8]]),            // long telecom line, 8 m north of the road
-  mk("i1", "IRR 600 1", "IRR", "#2e9e4f", [[-50, 0], [0, 0]]),           // first part of the irrigation line
-  mk("i2", "IRR 600 2", "IRR", "#2e9e4f", [[100, 0], [150, 0]]),         // second part, 100 m after the first
+  mk("etc", "ETC 1", "ETC", "#7b1fa2", [[-60, 8], [200, 8]]),            // long telecom line, 8 m north of the road
+  mk("i1", "IRR 600 1", "IRR", "#2e7d32", [[-50, 0], [0, 0]]),           // first part of the irrigation line
+  mk("i2", "IRR 600 2", "IRR", "#2e7d32", [[100, 0], [150, 0]]),         // second part, 100 m after the first
 ];
 const view = () => render(<Locate title="Road" lines={LINES} zone={40} offline={false} />);
 const standAt = (de: number, dn: number) => { const c = toLatLon(40, O.e + de, O.n + dn); for (let i = 0; i < 4; i++) act(() => emit(c.lat, c.lon, 3)); };

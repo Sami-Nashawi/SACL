@@ -1,11 +1,12 @@
 "use client";
 import Link from "next/link";
 import { usePageTitle } from "@/lib/use-page-title";
-import { fmtLength } from "@/lib/format";
+import { fmtCount, fmtLength } from "@/lib/format";
+import { isProposedKind } from "@/lib/utility";
 import { useEffect, useMemo, useState } from "react";
 import AppHeader from "@/components/AppHeader";
 import { EmptyState, ErrorState, ListSkeleton, SlowNote, TopProgress } from "@/components/ui";
-import { cachedList, fetchList, isSavedLayout } from "@/lib/cables-client";
+import { cachedList, fetchList } from "@/lib/cables-client";
 import { fromLatLon } from "@/lib/geo";
 import { groupLayouts } from "@/lib/cable-types";
 import { useResource } from "@/lib/use-resource";
@@ -61,8 +62,8 @@ export default function Home() {
         </div>
         {res.data && all.length > 0 && (
           <section className="stats" aria-label="Summary">
-            <div className="stat accent"><b>{all.length}</b><span>{all.length === 1 ? "Layout" : "Layouts"}</span></div>
-            <div className="stat"><b>{totalLines}</b><span>{totalLines === 1 ? "Line" : "Lines"}</span></div>
+            <div className="stat accent"><b>{fmtCount(all.length)}</b><span>{all.length === 1 ? "Layout" : "Layouts"}</span></div>
+            <div className="stat"><b>{fmtCount(totalLines)}</b><span>{totalLines === 1 ? "Line" : "Lines"}</span></div>
             <div className="stat"><b>{fmtLength(totalLength)}</b><span>Total length</span></div>
           </section>
         )}
@@ -75,7 +76,7 @@ export default function Home() {
         {res.data && all.length > 0 && (
           <div className="sectionhead">
             <h2 className="h2">{query.trim() ? "Search results" : me ? "Nearest first" : "All layouts"}</h2>
-            <span className="count">{rows.length + (q && demoShown ? 1 : 0)} of {all.length + (q ? 1 : 0)}</span>
+            <span className="count">{fmtCount(rows.length + (demoShown ? 1 : 0))} of {fmtCount(all.length + 1)} incl. Demo</span>
           </div>
         )}
         <section className="list cards">
@@ -89,12 +90,12 @@ export default function Home() {
           {rows.map(({ l, away }) => (
             <Link key={l.key} href={`/locate/${encodeURIComponent(l.key)}`} className="item fade">
               <span className="rowhead"><b>{l.name}</b><span className="chev" aria-hidden="true">›</span></span>
-              <span className="meta">{l.lines} {l.lines === 1 ? "line" : "lines"} · {fmtLength(l.lengthM)} · {l.layers.length} {l.layers.length === 1 ? "kind" : "kinds"}</span>
+              <span className="meta">{fmtCount(l.lines)} {l.lines === 1 ? "line" : "lines"} · {fmtLength(l.lengthM)} · {fmtCount(l.layers.length)} {l.layers.length === 1 ? "kind" : "kinds"}</span>
               {away !== null && <span className="badge neutral">About {fmtLength(away)} from you</span>}
               <span className="chips static">
-                {l.layers.map((x) => <span key={x.layer} className="chip"><span className="swatch" style={{ background: x.color }} />{x.layer || "Other"} <span className="meta">{x.count}</span></span>)}
+                {l.layers.map((x) => <span key={x.layer} className="chip"><span className={`swatch${isProposedKind(x.layer) ? " proposed" : ""}`} style={{ background: x.color }} />{x.layer || "Other"} <span className="meta">{fmtCount(x.count)}</span></span>)}
               </span>
-              {typeof window !== "undefined" && isSavedLayout(l.project) && <span className="badge">Saved on this device</span>}
+              {res.data?.offline && <span className="badge">Offline copy</span>}
             </Link>
           ))}
           {demoShown && (

@@ -12,8 +12,8 @@ const make = (id: string, name: string, layer: string, color: string, offsets: [
 });
 
 export const DEMO_LINES: Line[] = [
-  make("demo-etc", "Etisalat 1", "Etisalat", "#8e44ad", [[-60, -5], [-15, 6], [30, 6], [75, 40]]), // passes about 6 m north of the spot
-  make("demo-irr", "Irrigation 1", "Irrigation", "#2e9e4f", [[-50, -30], [20, -26], [80, -20]]),       // about 26 m south
-  make("demo-pw", "Water 1", "Water", "#1e88e5", [[40, -60], [44, -10], [50, 60]]),            // north-south on the east side
+  make("demo-etc", "Etisalat 1", "Etisalat", "#7b1fa2", [[-60, -5], [-15, 6], [30, 6], [75, 40]]), // passes about 6 m north of the spot
+  make("demo-irr", "Irrigation 1", "Irrigation", "#2e7d32", [[-50, -30], [20, -26], [80, -20]]),       // about 26 m south
+  make("demo-pw", "Water 1", "Water", "#1565c0", [[40, -60], [44, -10], [50, 60]]),            // north-south on the east side
 ];
 export const DEMO_START_POSITION: Pt = { e: ORIGIN.e, n: ORIGIN.n };

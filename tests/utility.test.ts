@@ -62,14 +62,14 @@ describe("utility category mapping", () => {
       expect(isProposedWork(l), l).toBe(false);
   });
 
-  it("a saved proposed kind displays under its clean utility", () => {
+  it("a saved proposed kind stays visibly proposed under its clean utility", () => {
     // The uploader saves proposed lines under e.g. "Storm Water (Proposed)" when the
-    // admin leaves them ticked; on site they are just Storm Water.
+    // admin leaves them ticked; on site they must not read as already in the ground.
     for (const [saved, clean] of [["Storm Water (Proposed)", "Storm Water"], ["DU (Proposed)", "DU"],
       ["Street Light (Proposed)", "Street Light"], ["Water (Proposed)", "Water"], ["Etisalat (Proposed)", "Etisalat"],
       ["Electrical (Proposed)", "Electrical"], ["Gas (Proposed)", "Gas"], ["Irrigation (Proposed)", "Irrigation"]] as const) {
-      expect(displayLayerName(saved), saved).toBe(clean);
-      expect(displayLineName(`${saved} 3`, saved), saved).toBe(`${clean} 3`);
+      expect(displayLayerName(saved), saved).toBe(saved);
+      expect(displayLineName(`${saved} 3`, saved), saved).toBe(`${saved} 3`);
     }
   });
 
@@ -87,16 +87,16 @@ describe("utility category mapping", () => {
   });
 
   it("standard colours, DU distinct from Etisalat, sewerage brown vs storm teal", () => {
-    expect(utilityCategory("ET BOX")?.color).toBe("#8e44ad");
-    expect(utilityCategory("DU DU DUCT")?.color).toBe("#d81b60");
-    expect(utilityCategory("EL-SE 0")?.color).toBe("#e53935");
-    expect(utilityCategory("ST 16m")?.color).toBe("#fb8c00");
-    expect(utilityCategory("WA-EWA X")?.color).toBe("#1e88e5");
-    expect(utilityCategory("IRR X")?.color).toBe("#2e9e4f");
-    expect(utilityCategory("SEW X")?.color).toBe("#8d6e63");
-    expect(utilityCategory("SWD X")?.color).toBe("#00acc1");
-    expect(utilityCategory("GS-EM X")?.color).toBe("#f9a825");
-    expect(utilityCategory("AN-GS TELEPHONEOVERHEADLINE")?.color).toBe("#7e57c2");
+    expect(utilityCategory("ET BOX")?.color).toBe("#7b1fa2");
+    expect(utilityCategory("DU DU DUCT")?.color).toBe("#c2185b");
+    expect(utilityCategory("EL-SE 0")?.color).toBe("#d32f2f");
+    expect(utilityCategory("ST 16m")?.color).toBe("#ef6c00");
+    expect(utilityCategory("WA-EWA X")?.color).toBe("#1565c0");
+    expect(utilityCategory("IRR X")?.color).toBe("#2e7d32");
+    expect(utilityCategory("SEW X")?.color).toBe("#6d4c41");
+    expect(utilityCategory("SWD X")?.color).toBe("#29b6f6");
+    expect(utilityCategory("GS-EM X")?.color).toBe("#fdd835");
+    expect(utilityCategory("AN-GS TELEPHONEOVERHEADLINE")?.color).toBe("#00838f");
   });
 
   it("unrecognised kinds keep their original name; blank is Other", () => {
@@ -117,11 +117,11 @@ describe("utility category mapping", () => {
       id, name: `${layer} ${id}`, project: "C057", layer, color, zone: 40, lengthM: 10,
       minE: 0, maxE: 1, minN: 0, maxN: 1, updatedAt: "", points: [[0, 0], [1, 1]],
     });
-    const cables = [mk("1", "ET etisalat DUCT", "#8e44ad"), mk("2", "ET BOX"), mk("3", "DU DU DUCT", "#8e44ad"), mk("4", "AN-GS INT", "#f9a825"), mk("5", "AN-GS 0", "!#123456")];
+    const cables = [mk("1", "ET etisalat DUCT", "#7b1fa2"), mk("2", "ET BOX"), mk("3", "DU DU DUCT", "#7b1fa2"), mk("4", "AN-GS INT", "#fdd835"), mk("5", "AN-GS 0", "!#123456")];
     const [layout] = groupLayouts(cables);
     expect(layout.layers).toEqual(expect.arrayContaining([
-      { layer: "Etisalat", count: 2, color: "#8e44ad" },
-      { layer: "DU", count: 1, color: "#d81b60" }, // saved purple overridden by DU magenta
+      { layer: "Etisalat", count: 2, color: "#7b1fa2" },
+      { layer: "DU", count: 1, color: "#c2185b" }, // saved purple overridden by DU magenta
       { layer: "AN-GS INT", count: 1, color: "#546e7a" }, // unrecognised is grey, not the saved Gas-amber
       { layer: "AN-GS 0", count: 1, color: "#123456" }, // admin-chosen colour still wins
     ]));
@@ -137,7 +137,7 @@ const state = vi.hoisted(() => ({ updates: [] as { where: unknown; data: unknown
 vi.mock("@/lib/db", () => ({
   db: {
     cable: {
-      findMany: async () => [{ layer: "ET etisalat DUCT" }, { layer: "ET BOX" }, { layer: "DU DU DUCT" }, { layer: "ET etisalat DUCT" }],
+      findMany: async () => [{ id: "1", name: "ET etisalat DUCT 1", layer: "ET etisalat DUCT" }, { id: "2", name: "ET BOX 1", layer: "ET BOX" }, { id: "3", name: "DU DU DUCT 1", layer: "DU DU DUCT" }, { id: "4", name: "ETC 9", layer: "Other" }],
       updateMany: async (a: { where: unknown; data: unknown }) => { state.updates.push(a); return { count: 2 }; },
     },
   },
@@ -151,7 +151,7 @@ describe("admin category colour", () => {
     const res = await PATCH(req);
     expect(res.status).toBe(200);
     expect(state.updates).toEqual([{
-      where: { project: "C057", layer: { in: ["ET etisalat DUCT", "ET BOX"] } },
+      where: { id: { in: ["1", "2", "4"] } }, // incl. the blank-layer ETC line shown as Etisalat
       data: { color: "!#123456" },
     }]);
   });

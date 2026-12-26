@@ -15,7 +15,7 @@ import LaneView from "@/components/LaneView";
 import { LayerChips, NearbyLines } from "@/components/Layers";
 import { Details, Headline } from "@/components/Readout";
 import CompassArrow from "@/components/CompassArrow";
-import { fmtDistance, fmtLength } from "@/lib/format";
+import { fmtCount, fmtDistance, fmtLength } from "@/lib/format";
 
 // Follow mode starts closer than it ends, so the screen does not flip back and forth at the border.
 const ENTER_FOLLOW_M = 10;
@@ -115,13 +115,13 @@ export default function Locate({ title, lines, zone, offline, testStart }: Props
           {offline && <p className="banner warn">Offline copy saved on this device.</p>}
         </div>
         <section className="ctl">
-          {allKinds.length > 1 && (
+          {allKinds.length > 0 && (
             <div className="kindbar">
               <div className="kindbar-head">
                 <span className="eyebrow">Utilities</span>
-                <span className="count">{allKinds.length - hidden.length} of {allKinds.length} shown</span>
+                <span className="count">{fmtCount(allKinds.length - hidden.length)} of {fmtCount(allKinds.length)} shown</span>
               </div>
-              <LayerChips lines={lines} hidden={hidden} onToggle={toggleLayer} />
+              <LayerChips lines={lines} hidden={hidden} onToggle={toggleLayer} onShowAll={() => setHidden([])} />
             </div>
           )}
           <Controls forward={forward} onForward={setForward} live={live} onLive={setLive} simAccuracy={simAccuracy} onSimAccuracy={setSimAccuracy} />
@@ -146,7 +146,7 @@ export default function Locate({ title, lines, zone, offline, testStart }: Props
                 : <CompassArrow bearing={g.bearing} facing={facing} source={source} status={compass.status} onEnable={compass.request} />}
               <Headline g={g} waiting={waiting} accuracy={accuracy} follow={follow} />
             </>)}
-            {next && (
+            {next && !waiting && (
               <div className="banner bend nextpart">
                 <span>{g.beyond ? "This part ends here." : `This part ends in ${fmtLength(g.remaining)}.`} Next: <b>{next.name}</b>, {fmtDistance(next.g.distance)} {next.g.cardinal}.</span>
                 <button className="btn sm" onClick={() => setPinned(next.id)}>Go to it</button>
@@ -158,13 +158,13 @@ export default function Locate({ title, lines, zone, offline, testStart }: Props
         <section className="card plan">
           <div className="planbar">
             <span className="eyebrow">Map</span>
-            <span className="count">{visible.length} {visible.length === 1 ? "line" : "lines"} shown</span>
+            <span className="count">{fmtCount(visible.length)} {visible.length === 1 ? "line" : "lines"} shown</span>
           </div>
-          <MapView lines={visible} targetId={targetKey} zone={zone} position={waiting ? null : position} nearest={g.nearest} accuracy={accuracy}
+          <MapView lines={visible} targetId={waiting ? "" : targetKey} zone={zone} position={waiting ? null : position} nearest={g.nearest} accuracy={accuracy}
             interactive={!live} onPick={setSimPos} onSelect={setPinned} fitKey={title} />
           <p className="note">{live ? "Tap a line on the map to lock onto it." : "Test mode: tap the map to move your position."}</p>
         </section>
-        {target && !waiting && <Details g={g} zone={zone} start={line.pts[0]} here={position} accuracy={accuracy} weakFix={hasFix && accuracy > 5} />}
+        {target && !waiting && <Details distance={g.distance} g={g} zone={zone} start={line.pts[0]} here={position} accuracy={accuracy} weakFix={hasFix && accuracy > 5} />}
         {!waiting && <NearbyLines others={others} onLock={setPinned} />}
       </main>
     </>

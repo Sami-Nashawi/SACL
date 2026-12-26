@@ -65,7 +65,6 @@ export default function Login() {
         {setup && <p className="note">At least 8 characters.</p>}
         {error && <p role="alert" className="alert">{error}</p>}
         <button className={`btn primary${busy ? " busy" : ""}`} type="submit" disabled={busy}>{setup ? "Create account" : "Sign in"}</button>
-        <p className="authfoot">Utility locating from drawings · Guidance only — confirm before excavation</p>
       </form>
     </main>
   );

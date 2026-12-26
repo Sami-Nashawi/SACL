@@ -101,17 +101,17 @@ describe("DXF reading", () => {
     const nearest = [...lines].sort((a, b) => nearestDistance(a, onIt) - nearestDistance(b, onIt))[0];
     expect(nearestDistance(pick, onIt)).toBeLessThan(0.001);
     expect(nearestDistance(nearest, onIt)).toBeLessThan(0.001);
-    expect(colorFor("EX_ETC_DUCT", 0)).toBe("#8e44ad"); expect(colorFor("etisalat DUCT", 0)).toBe("#8e44ad");
+    expect(colorFor("EX_ETC_DUCT", 0)).toBe("#7b1fa2"); expect(colorFor("etisalat DUCT", 0)).toBe("#7b1fa2");
   });
 });
 
 describe("colours and grouping", () => {
   it("guesses by kind and does not mistake look-alike words", () => {
-    expect(colorFor("IRR_MAIN", 0)).toBe("#2e9e4f");
-    expect(colorFor("PW", 0)).toBe("#1e88e5"); expect(colorFor("POTABLE WATER", 0)).toBe("#1e88e5");
-    expect(colorFor("PWR_CABLE", 0)).toBe("#e53935");   // power, not water
-    expect(colorFor("AIR VALVE", 0)).not.toBe("#e53935"); // "lv" inside "valve" is not low voltage
-    expect(colorFor("HOTEL", 3)).not.toBe("#8e44ad");    // "tel" inside "hotel" is not telecom
+    expect(colorFor("IRR_MAIN", 0)).toBe("#2e7d32");
+    expect(colorFor("PW", 0)).toBe("#1565c0"); expect(colorFor("POTABLE WATER", 0)).toBe("#1565c0");
+    expect(colorFor("PWR_CABLE", 0)).toBe("#d32f2f");   // power, not water
+    expect(colorFor("AIR VALVE", 0)).not.toBe("#d32f2f"); // "lv" inside "valve" is not low voltage
+    expect(colorFor("HOTEL", 3)).not.toBe("#7b1fa2");    // "tel" inside "hotel" is not telecom
     expect(colorFor("SOMETHING ELSE", 2)).toBe(colorFor("OTHER", 2)); // unknown kinds cycle through a palette by index
   });
   const mk = (id: string, project: string, layer: string, name: string, color = ""): CableFull => ({ id, name, project, layer, color, zone: 40, lengthM: 100, minE: 0, maxE: 1, minN: 0, maxN: 1, updatedAt: "", points: [[0, 0], [1, 1]] });
@@ -122,9 +122,9 @@ describe("colours and grouping", () => {
   });
   it("category standard colour wins over an uploader-guessed saved colour; an admin-marked colour wins over both", () => {
     const cables = [mk("1", "A", "ETC", "ETC 1", "#112233"), mk("2", "A", "ETC", "ETC 2"), mk("3", "A", "IRR", "IRR 1")];
-    expect(layerColors(cables).get("Etisalat")).toBe("#8e44ad");
-    const lines = toLines(cables); expect(lines[1].color).toBe("#8e44ad"); expect(lines[2].color).toBe("#2e9e4f");
-    const recoloured = [mk("1", "A", "ET etisalat DUCT", "ET etisalat DUCT 1", "!#112233"), mk("2", "A", "ET BOX", "ET BOX 1", "#8e44ad")];
+    expect(layerColors(cables).get("Etisalat")).toBe("#7b1fa2");
+    const lines = toLines(cables); expect(lines[1].color).toBe("#7b1fa2"); expect(lines[2].color).toBe("#2e7d32");
+    const recoloured = [mk("1", "A", "ET etisalat DUCT", "ET etisalat DUCT 1", "!#112233"), mk("2", "A", "ET BOX", "ET BOX 1", "#7b1fa2")];
     expect(layerColors(recoloured).get("Etisalat")).toBe("#112233");
   });
   it("measure() gives length and bounding box", () => {

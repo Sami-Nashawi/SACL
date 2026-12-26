@@ -65,6 +65,47 @@ A sheet layout often links other drawings (external references) instead of conta
 - **Licence note:** LibreDWG (and the `@mlightcad/libredwg-web` wrapper) is GPL-3.0. Check this is acceptable for how you will deploy the app. To remove DWG support, delete `lib/dwg.ts`, the `import("@/lib/dwg")` line in `components/LayoutUploader.tsx`, `scripts/copy-wasm.mjs` and the package; DXF keeps working.
 - Lines shorter than 5 m inside blocks (symbols, arrows) are ignored, and big layer tables are skipped so large DXF files open fast.
 
+## Changelog
+
+**Rule (Sami, 2026-12-26): every version/package update must add an entry here, newest first, saying what was added, fixed or updated in that version. No version ships without its changelog entry.**
+
+### 2026-12-26 — Full-test fixes (`sacl-full-test-fixes.zip`)
+Fixed all 14 bugs from the full live test of the app:
+- **No fake guidance without GPS:** the "next part ends / Go to it" banner (and target highlight) no longer shows while waiting for a fix or when location is blocked.
+- **Admin lines list:** "Colours and lines" no longer expands all 5,474 lines at once — it is searchable and paged (50 at a time, "Show more"), sorted numerically (1, 2, 10…), with clear labels ("Electrical 1100 · 59 m").
+- **Uploader overwrite warning:** saving under an existing layout name now warns clearly that lines merge into that layout (duplicates skipped, nothing deleted) and suggests renaming for a separate layout. Saving is not blocked — the choice stays with the admin.
+- **No native browser popups:** rename layout/line, delete confirmations, user edit, password reset and the missing-drawings confirm are styled in-app dialogs (Escape/backdrop closes them).
+- **Locate chips:** an "All" chip with the total count, shown even for single-kind layouts; the chip row fades at the edge so cut-off chips read as scrollable.
+- **Map:** zoom +/− buttons, double-tap zooms in test mode (single tap still moves your dot), zoom-out floor so you cannot strand yourself over a blank map, dark tile background with a "Loading map…" indicator instead of grey patchwork, compass no longer clipped under the sticky header.
+- **Far-away wording:** "Nearest lines" instead of "nearby" beyond 500 m; position-along-the-line numbers hide when you are far from the line; Find mode explains the lane view starts within 10 m.
+- **Distinct utility colours:** new palette with no collisions (Telephone no longer Etisalat-purple, Gas bright yellow vs Street Light orange, Storm Water light sky vs Water deep blue…). Standard category colours now win over old stored guessed colours everywhere; admin-chosen colours still win. Proposed work keeps its "(Proposed)" name with a striped chip and dashed map lines.
+- **ETC = Etisalat:** a saved line named "ETC 1" with a blank/"Other" layer now shows as Etisalat, not grey "Other".
+- **Dashboard counts:** the "x of y" count is consistent and labelled "incl. Demo".
+- **Numbers:** thousands separators everywhere (5,474 lines).
+- **Account menu** closes on Escape and on scroll, not only outside tap.
+- **Users:** temporary password is generated on demand after name + file number are entered (Generate/Copy/Show), file-number hint added, lighter loading skeleton.
+- **Demo labels** alternate above/below their lines instead of overlapping; login card trimmed to logo + SACL + Sign in (footer line removed); 404 page has its own tab title; "Saved on this device" badge only shows for an actual offline copy.
+
+### 2026-12-26 — Proposed choice (`sacl-proposed-choice.zip`)
+- Proposed/future work stays **ticked by default** (the admin's choice is never forced) but appears as its own tickable kind per utility ("Storm Water (Proposed)", "DU (Proposed)"…) so it can be unticked with one box.
+- An explicit utility named in a layer beats the source-drawing prefix ("DU PROPOSED ETISALAT LINE" is Etisalat, not DU).
+- Drawing furniture inside utility drawings starts unticked; unmapped kinds (AN-GS INT/0) are grey.
+
+### 2026-12-26 — Clean utility names (`sacl-utility-names.zip`)
+- Raw drawing kinds ("ET etisalat DUCT", "ST 16m Ex. 2x600 HPS") display as clean categories — Electrical, Street Light, Etisalat, DU, Telephone, Water, Irrigation, Sewerage, Storm Water, Gas — on dashboard, admin, locate chips, guidance and nearby lines, with standard colours and no re-upload of saved layouts.
+- Future uploads merge same-category layers into one kind; admin recolouring a category recolours all its raw layers.
+
+### 2026-12-26 — Save fix v2 (`sacl-save-fix-v2.zip`)
+- Saving a big layout is idempotent: 100-line chunks, 3 in parallel, 120 s timeout, mm-rounded coordinates, duplicates skipped — pressing Save again safely resumes a partial save with no duplicates.
+
+### 2026-12-26 — Bound-xref fix (`sacl-bound-fix.zip`)
+- AutoCAD-bound xrefs are read in place (bound blocks keep their old xref path; the reader no longer ignores their entities) — Sami's bound C057 file went from 7 lines found to 62,581.
+- Per-source line cap so road/planning drawings cannot starve the utilities.
+
+### 2026-12-22 — Design system ("Site Instrument")
+- Full design-system rebuild: dark high-contrast theme, amber accent, huge distance readout, glove-sized touch targets, shared header/cards/chips, "S Cable" logo, professional dashboard/admin/locate screens.
+- Layer grouping inside xrefs, ZIP/eTransmit upload, hard warning before saving with linked drawings missing, login lockout removed at Sami's request.
+
 ## Tests
 - `npm test` runs fast checks: left/right and distance maths, awkward lines, DXF reading (including `tests/fixtures/ETISALAT_cables.dxf`), colours, walking-or-standing detection with simulated GPS noise, and the whole locate screen driven by simulated GPS (nearest-line choice, 3 m rule, lock, hide kinds, Find/Follow at 10/15 m, direction flip).
 - `npm run test:e2e` builds the app and runs about 190 checks over HTTP against an in-memory database (no Neon needed): sign-in, no-lockout after wrong attempts, roles, disabled accounts, forged cookies, every API and page.

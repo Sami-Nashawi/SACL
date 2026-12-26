@@ -25,11 +25,10 @@ export async function PATCH(req: NextRequest) {
     // raw drawing layers, or one unrecognised kind by its original name. Update every
     // underlying raw layer that displays as that kind. The "!" marker records that this
     // colour was chosen by the admin, so it wins over the category's standard colour.
-    const rows = (await db.cable.findMany({ where: { project: b.project }, select: { layer: true } })) as { layer: string }[];
-    const rawLayers = [...new Set(rows.map((r: { layer: string }) => r.layer))]
-      .filter((layer) => layer === b.layer || displayLayerName(layer) === b.layer);
+    const rows = (await db.cable.findMany({ where: { project: b.project }, select: { id: true, layer: true, name: true } })) as { id: string; layer: string; name: string }[];
+    const ids = rows.filter((r) => r.layer === b.layer || displayLayerName(r.layer, r.name) === b.layer).map((r) => r.id);
     await db.cable.updateMany({
-      where: { project: b.project, layer: { in: rawLayers.length ? rawLayers : [b.layer] } },
+      where: ids.length ? { id: { in: ids } } : { project: b.project, layer: b.layer },
       data: { color: `!${b.color as string}` },
     });
     return NextResponse.json({ ok: true });

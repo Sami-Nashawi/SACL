@@ -19,10 +19,10 @@ export type CableFull = CableSummary & { points: [number, number][] };
 export function layerColors(items: { layer: string; color: string; name: string }[]): Map<string, string> {
   const out = new Map<string, string>();
   for (const it of items) {
-    const shown = displayLayerName(it.layer);
+    const shown = displayLayerName(it.layer, it.name);
     const admin = adminColorOf(it.color);
     if (admin) out.set(shown, admin);
-    else if (!out.has(shown)) out.set(shown, utilityCategory(it.layer)?.color ?? OTHER_COLOR);
+    else if (!out.has(shown)) out.set(shown, utilityCategory(shown)?.color ?? utilityCategory(it.layer)?.color ?? OTHER_COLOR);
   }
   return out;
 }
@@ -30,7 +30,7 @@ export function layerColors(items: { layer: string; color: string; name: string 
 export function toLines(cables: CableFull[]): Line[] {
   const colors = layerColors(cables);
   return cables.map((c) => {
-    const shown = displayLayerName(c.layer);
+    const shown = displayLayerName(c.layer, c.name);
     return {
       id: c.id, name: displayLineName(c.name, c.layer), layer: shown, color: colors.get(shown),
       pts: c.points.map(([e, n]): Pt => ({ e, n })),
@@ -54,7 +54,7 @@ export function groupLayouts(cables: CableSummary[]): Layout[] {
   return [...by.entries()].map(([project, items]) => {
     const colors = layerColors(items);
     const counts = new Map<string, number>();
-    for (const c of items) { const shown = displayLayerName(c.layer); counts.set(shown, (counts.get(shown) ?? 0) + 1); }
+    for (const c of items) { const shown = displayLayerName(c.layer, c.name); counts.set(shown, (counts.get(shown) ?? 0) + 1); }
     const name = project || "Ungrouped lines";
     return {
       key: layoutKey(project), project, name, zone: items[0].zone, lines: items.length,
@@ -63,7 +63,7 @@ export function groupLayouts(cables: CableSummary[]): Layout[] {
         .sort((a, b) => categoryOrder(a.layer) - categoryOrder(b.layer) || a.layer.localeCompare(b.layer)),
       minE: Math.min(...items.map((c) => c.minE)), maxE: Math.max(...items.map((c) => c.maxE)),
       minN: Math.min(...items.map((c) => c.minN)), maxN: Math.max(...items.map((c) => c.maxN)),
-      search: `${name} ${items.map((c) => `${c.name} ${displayLineName(c.name, c.layer)} ${c.layer} ${displayLayerName(c.layer)}`).join(" ")}`.toLowerCase(),
+      search: `${name} ${items.map((c) => `${c.name} ${displayLineName(c.name, c.layer)} ${c.layer} ${displayLayerName(c.layer, c.name)}`).join(" ")}`.toLowerCase(),
     };
   }).sort((a, b) => a.name.localeCompare(b.name));
 }

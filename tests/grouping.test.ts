@@ -13,9 +13,9 @@ describe("auto grouping", () => {
     expect(autoGroupMode(lines)).toBe("layer");
     const groups = groupLines(lines, "layer");
     expect(groups.map((g) => g.label)).toEqual(["Etisalat", "Water", "Irrigation", "RD_EDGE"]); // clean utility names, furniture last
-    expect(groups.find((g) => g.label === "Water")?.color).toBe("#1e88e5");   // water blue
-    expect(groups.find((g) => g.label === "Etisalat")?.color).toBe("#8e44ad"); // Etisalat purple
-    expect(groups.find((g) => g.label === "Irrigation")?.color).toBe("#2e9e4f"); // irrigation green
+    expect(groups.find((g) => g.label === "Water")?.color).toBe("#1565c0");   // water blue
+    expect(groups.find((g) => g.label === "Etisalat")?.color).toBe("#7b1fa2"); // Etisalat purple
+    expect(groups.find((g) => g.label === "Irrigation")?.color).toBe("#2e7d32"); // irrigation green
     expect(groups.find((g) => g.label === "RD_EDGE")?.items[0].include).toBe(false); // road edge starts unticked
   });
 
@@ -24,7 +24,7 @@ describe("auto grouping", () => {
     expect(autoGroupMode(lines)).toBe("file");
     const groups = groupLines(lines, "file");
     expect(groups.map((g) => g.label).sort()).toEqual(["Etisalat", "Irrigation", "SHEET"]);
-    expect(groups.find((g) => g.label === "Irrigation")?.color).toBe("#2e9e4f"); // category read from the drawing name too
+    expect(groups.find((g) => g.label === "Irrigation")?.color).toBe("#2e7d32"); // category read from the drawing name too
     expect(groups.find((g) => g.label === "SHEET")?.items[0].include).toBe(false);
   });
 
