@@ -270,12 +270,13 @@ input[type="file"] { padding: var(--s3) var(--s4); }
 .row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s3); }
 @media (max-width: 560px) { .row { grid-template-columns: 1fr; } }
 
-/* Password field with Show/Hide inside. */
-.passrow { position: relative; display: block; }
-.passrow input { padding-right: 92px; }
+/* Password field with its buttons (Generate/Copy/Show) beside it, wrapping
+   below on narrow screens. Never absolutely positioned: several buttons
+   pinned to the same right edge overlap into unreadable mush. */
+.passrow { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: stretch; }
+.passrow input { flex: 1 1 170px; min-width: 0; }
 .passrow .btn {
-  position: absolute; right: 5px; top: 50%; transform: translateY(-50%);
-  min-height: 42px; padding: 0 var(--s3); font-size: var(--fs-sm);
+  flex: none; min-height: 42px; padding: 0 var(--s3); font-size: var(--fs-sm);
   background: var(--card-2); border-color: var(--edge);
 }
 
@@ -740,6 +741,8 @@ main.narrow.centered { min-height: calc(100dvh - var(--header-h)); align-content
 }
 .savebar .summary { flex: 1; min-width: 160px; font-weight: 750; color: var(--ink-2); font-size: var(--fs-sm); }
 .savebar .btn.primary { flex: 1; min-width: 200px; }
+/* The existing-layout warning must never hide under the sticky save bar. */
+.existing-warning { scroll-margin-bottom: 150px; margin-bottom: 96px; }
 
 /* --------------------------------------------------------------- 8. RESPONSIVE */
 @media (min-width: 640px) {

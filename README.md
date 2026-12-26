@@ -69,6 +69,16 @@ A sheet layout often links other drawings (external references) instead of conta
 
 **Rule (Sami, 2026-12-26): every version/package update must add an entry here, newest first, saying what was added, fixed or updated in that version. No version ships without its changelog entry.**
 
+### 2026-12-26 — Retest fixes (`sacl-retest-fixes.zip`)
+Fixed the 7 remaining bugs from the live retest of the full-test fixes:
+- **Users password buttons:** Generate/Copy/Show/Hide no longer overlap at the field's right edge — they sit beside the field and wrap below it on narrow screens (same fix in the reset-password dialog and login).
+- **Uploader counts:** the file row now reads "6,215 lines" with thousands separators (links/found and skipped-entity counts too).
+- **Map zoom-out floor:** the floor is now set from the layout's own extent (about one step beyond framing it) — C057 (13.9 × 20.2 km) floors at zoom 11 so Fit still frames it, small layouts floor much closer in; no more whole-Dubai speck.
+- **Lock stays exact:** locking pins that exact line by id in one step; the map no longer redraws all lines or moves its view when you lock or close Settings (target/position are a separate overlay; container resizes keep centre and zoom).
+- **Existing-layout warning:** it has clearance from the sticky save bar, and the save bar itself now repeats "already exists — lines merge in, duplicates skipped".
+- **Double-tap zoom:** handled directly (second tap within 500 ms zooms around the tap point) instead of racing Leaflet's handler, so the first double-click zooms reliably; single tap still moves the test dot.
+- **Admin tab title:** /admin is "Manage layouts · Cable Locator" from first paint (metadata), /admin/users is "Users · Cable Locator".
+
 ### 2026-12-26 — Full-test fixes (`sacl-full-test-fixes.zip`)
 Fixed all 14 bugs from the full live test of the app:
 - **No fake guidance without GPS:** the "next part ends / Go to it" banner (and target highlight) no longer shows while waiting for a fix or when location is blocked.

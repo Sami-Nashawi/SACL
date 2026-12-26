@@ -181,7 +181,7 @@ export default function LayoutUploader({ existing, onSaved }: { existing: string
 
   const folderHint = (analysis.missing.find((m) => /[\\/]/.test(m.path))?.path ?? "").replace(/[\\/][^\\/]*$/, "");
   const strays = analysis.files.some((f) => f.role === "sheet") ? analysis.files.filter((f) => f.role === "standalone").map((f) => f.name) : [];
-  const skipped = Object.entries(analysis.skipped).map(([k, v]) => `${v} ${k.toLowerCase()}${v > 1 ? "s" : ""}`).join(", ");
+  const skipped = Object.entries(analysis.skipped).map(([k, v]) => `${fmtCount(v)} ${k.toLowerCase()}${v > 1 ? "s" : ""}`).join(", ");
 
   return (
     <section className="card form">
@@ -204,7 +204,7 @@ export default function LayoutUploader({ existing, onSaved }: { existing: string
           {analysis.files.map((f) => (
             <div key={f.name} className="filerow">
               <span><b>{f.name}</b><span className="meta">
-                {f.role === "sheet" ? ` · sheet: links ${f.links}, found ${f.found}` : f.role === "linked" ? " · linked drawing" : " · drawing"}{` · ${f.lines} ${f.lines === 1 ? "line" : "lines"}`}
+                {f.role === "sheet" ? ` · sheet: links ${fmtCount(f.links)}, found ${fmtCount(f.found)}` : f.role === "linked" ? " · linked drawing" : " · drawing"}{` · ${fmtCount(f.lines)} ${f.lines === 1 ? "line" : "lines"}`}
               </span></span>
               <button type="button" className="btn sm" onClick={() => setFiles((cur) => cur.filter((c) => c.name !== f.name))}>Remove</button>
             </div>
@@ -256,7 +256,7 @@ export default function LayoutUploader({ existing, onSaved }: { existing: string
             </label>
           </div>
           {existingMatch && (
-            <p className="banner warn" role="alert">
+            <p className="banner warn existing-warning" role="alert">
               <b>“{existingMatch}” already exists.</b> Saving adds these lines into that layout: lines already saved there are skipped, nothing is deleted or overwritten.
               If this is meant to be a separate layout, change the name above first.
             </p>
@@ -298,7 +298,7 @@ export default function LayoutUploader({ existing, onSaved }: { existing: string
           <div className="savebar">
             <span className="summary">
               <span className="stepnum sm">3</span>
-              {layout.trim() ? `Into “${layout.trim()}”` : "Name the layout above"} · {fmtCount(chosen.length)} selected
+              {layout.trim() ? `Into “${layout.trim()}”` : "Name the layout above"}{existingMatch ? " (already exists — lines merge in, duplicates skipped)" : ""} · {fmtCount(chosen.length)} selected
             </span>
             <button className={`btn primary${busy ? " busy" : ""}`} disabled={busy || !layout.trim() || !chosen.length || chosen.some((r) => !r.name.trim())} onClick={() => save()}>
               {busy ? progress || "Saving…" : `Save ${fmtCount(chosen.length)} line${chosen.length === 1 ? "" : "s"}`}

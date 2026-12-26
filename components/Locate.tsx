@@ -101,6 +101,9 @@ export default function Locate({ title, lines, zone, offline, testStart }: Props
   const endingSoon = g.beyond ? g.beyond === (forward ? "end" : "start") : g.remaining < 10;
   const next = target && sameKindNext && endingSoon ? { id: keyOf(sameKindNext.line), name: sameKindNext.line.name, g: guide(sameKindNext.line, position, { forward: true }) } : null;
   const toggleLayer = (layer: string) => setHidden((h) => (h.includes(layer) ? h.filter((x) => x !== layer) : [...h, layer]));
+  // Locking pins that exact line (by id) and makes it the target in the same
+  // step, so auto-retargeting can never swap it for a same-kind neighbour.
+  const lock = (id: string) => { setPinned(id); setTargetId(id); };
 
   return (
     <>
@@ -149,7 +152,7 @@ export default function Locate({ title, lines, zone, offline, testStart }: Props
             {next && !waiting && (
               <div className="banner bend nextpart">
                 <span>{g.beyond ? "This part ends here." : `This part ends in ${fmtLength(g.remaining)}.`} Next: <b>{next.name}</b>, {fmtDistance(next.g.distance)} {next.g.cardinal}.</span>
-                <button className="btn sm" onClick={() => setPinned(next.id)}>Go to it</button>
+                <button className="btn sm" onClick={() => lock(next.id)}>Go to it</button>
               </div>
             )}
             {follow && !waiting && <p className="herofoot">Walking {forward ? "start to end" : "end to start"}. Flips by itself if you turn around.</p>}
@@ -161,11 +164,11 @@ export default function Locate({ title, lines, zone, offline, testStart }: Props
             <span className="count">{fmtCount(visible.length)} {visible.length === 1 ? "line" : "lines"} shown</span>
           </div>
           <MapView lines={visible} targetId={waiting ? "" : targetKey} zone={zone} position={waiting ? null : position} nearest={g.nearest} accuracy={accuracy}
-            interactive={!live} onPick={setSimPos} onSelect={setPinned} fitKey={title} />
+            interactive={!live} onPick={setSimPos} onSelect={lock} fitKey={title} />
           <p className="note">{live ? "Tap a line on the map to lock onto it." : "Test mode: tap the map to move your position."}</p>
         </section>
         {target && !waiting && <Details distance={g.distance} g={g} zone={zone} start={line.pts[0]} here={position} accuracy={accuracy} weakFix={hasFix && accuracy > 5} />}
-        {!waiting && <NearbyLines others={others} onLock={setPinned} />}
+        {!waiting && <NearbyLines others={others} onLock={lock} />}
       </main>
     </>
   );
