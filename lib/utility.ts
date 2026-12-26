@@ -23,7 +23,8 @@ export const UTILITY_CATEGORIES: UtilityCategory[] = [
 const byName = new Map(UTILITY_CATEGORIES.map((c) => [c.name, c]));
 export const categoryColor = (name: string) => byName.get(name)?.color ?? null;
 export const categoryOrder = (name: string) => {
-  const i = UTILITY_CATEGORIES.findIndex((c) => c.name === name);
+  const base = name.replace(/\s*\(Proposed\)$/i, ""); // "Storm Water (Proposed)" sorts with Storm Water
+  const i = UTILITY_CATEGORIES.findIndex((c) => c.name === base);
   return i < 0 ? UTILITY_CATEGORIES.length : i;
 };
 export const OTHER_COLOR = "#546e7a"; // grey for unrecognised kinds
@@ -97,11 +98,12 @@ export function hasExplicitUtility(rawLayer: string): boolean {
   return byExplicitKeyword(PREFIX[t[0]] ? t.slice(1) : t) !== null;
 }
 
-// Proposed / future work is not in the ground yet, so the uploader starts it unticked
-// (the admin can tick it back). Whole tokens only: PROPOSED, PROPOSAL, FUTURE and the
-// abbreviations PROP and PRO as their own segment ("DU_PRO_JRC_BOX", "PRO-WO") count;
-// "PRO" inside another word (PROFILE, APPROVED) does not. "PRO-WO" is read as proposed
-// work — if a drawing means something else by it, those lines are one tick away.
+// Proposed / future work is not in the ground yet. The uploader shows it as its own
+// kind ("Storm Water (Proposed)") so the admin can untick it in one box — but it starts
+// ticked like everything else: the choice is the admin's, never forced. Whole tokens
+// only: PROPOSED, PROPOSAL, FUTURE and the abbreviations PROP and PRO as their own
+// segment ("DU_PRO_JRC_BOX", "PRO-WO") count; "PRO" inside another word (PROFILE,
+// APPROVED) does not.
 export function isProposedWork(rawLayer: string): boolean {
   return tokens(rawLayer ?? "").some((w) => w === "PROPOSED" || w === "PROPOSAL" || w === "FUTURE" || w === "PROP" || w === "PRO");
 }

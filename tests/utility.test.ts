@@ -62,6 +62,17 @@ describe("utility category mapping", () => {
       expect(isProposedWork(l), l).toBe(false);
   });
 
+  it("a saved proposed kind displays under its clean utility", () => {
+    // The uploader saves proposed lines under e.g. "Storm Water (Proposed)" when the
+    // admin leaves them ticked; on site they are just Storm Water.
+    for (const [saved, clean] of [["Storm Water (Proposed)", "Storm Water"], ["DU (Proposed)", "DU"],
+      ["Street Light (Proposed)", "Street Light"], ["Water (Proposed)", "Water"], ["Etisalat (Proposed)", "Etisalat"],
+      ["Electrical (Proposed)", "Electrical"], ["Gas (Proposed)", "Gas"], ["Irrigation (Proposed)", "Irrigation"]] as const) {
+      expect(displayLayerName(saved), saved).toBe(clean);
+      expect(displayLineName(`${saved} 3`, saved), saved).toBe(`${clean} 3`);
+    }
+  });
+
   it("guards against false positives", () => {
     expect(name("SWD")).toBe("Storm Water"); // ST prefix must not claim SWD
     expect(name("STREET")).toBeNull(); // street alone is not street light

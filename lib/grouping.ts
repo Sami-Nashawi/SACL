@@ -15,6 +15,7 @@ export type LineGroup = {
   key: string;
   label: string; // suggested kind name; the admin can rename it
   color: string;
+  proposed?: boolean; // proposed/future work, shown as its own kind so it can be unticked in one box
   items: { line: SourceLine; include: boolean }[]; // include=false: starts unticked (not a utility layer)
 };
 
@@ -59,7 +60,7 @@ export function autoGroupMode(lines: SourceLine[]): GroupMode {
 
 export function groupLines(lines: SourceLine[], mode: GroupMode): LineGroup[] {
   const multi = new Set(lines.map((l) => l.source)).size > 1;
-  type Group = { label: string; source: string; hint: string; category: string | null; items: LineGroup["items"] };
+  type Group = { label: string; source: string; hint: string; category: string | null; proposed: boolean; items: LineGroup["items"] };
   const byKey = new Map<string, Group>();
   for (const line of lines) {
     const layer = clean(line);
@@ -68,15 +69,18 @@ export function groupLines(lines: SourceLine[], mode: GroupMode): LineGroup[] {
     // nothing ("PIPE" in IRR, "16m Ex 2x600 HPS" in ST). Lines of one category merge
     // into one kind — "ET etisalat DUCT" and "ET BOX" are both just Etisalat on site.
     // Unrecognised layers keep their own kind and original name.
+    // Proposed/future work gets its own kind per utility ("Storm Water (Proposed)")
+    // so the admin can untick it all with one box — but it starts ticked: whether
+    // proposed work belongs in the layout is the admin's choice, never forced.
     const category = isNonUtilityLayer(line.layer ?? "0") ? null
       : utilityCategory(layer) ?? utilityCategory(line.source);
-    const key = category ? `cat:${category.name}` : mode === "file" ? line.source : `${line.source}|${layer.toLowerCase()}`;
-    const label = category ? category.name : mode === "file" || GENERIC.test(layer) ? line.source : layer;
-    const group = byKey.get(key) ?? { label, source: line.source, hint: `${label} ${layer} ${line.source}`, category: category?.name ?? null, items: [] };
-    // Drawing furniture and proposed/future work start unticked: furniture is not a
-    // utility, and proposed work is not in the ground yet. The admin can tick either
-    // back in the review list.
-    group.items.push({ line, include: !isNonUtilityLayer(line.layer ?? "0") && !isProposedWork(layer) });
+    const proposed = !!category && isProposedWork(layer);
+    const key = category ? `cat:${category.name}${proposed ? ":proposed" : ""}` : mode === "file" ? line.source : `${line.source}|${layer.toLowerCase()}`;
+    const label = category ? `${category.name}${proposed ? " (Proposed)" : ""}` : mode === "file" || GENERIC.test(layer) ? line.source : layer;
+    const group = byKey.get(key) ?? { label, source: line.source, hint: `${label} ${layer} ${line.source}`, category: category?.name ?? null, proposed, items: [] };
+    // Only drawing furniture starts unticked (it is not a utility). Everything else,
+    // proposed work included, starts ticked for the admin to untick as they wish.
+    group.items.push({ line, include: !isNonUtilityLayer(line.layer ?? "0") });
     byKey.set(key, group);
   }
   // The same unrecognised layer name in two drawings stays two kinds, told apart by the
@@ -87,6 +91,7 @@ export function groupLines(lines: SourceLine[], mode: GroupMode): LineGroup[] {
     key,
     label: !g.category && multi && (labelCounts.get(g.label.toLowerCase()) ?? 0) > 1 ? `${g.label} · ${g.source}` : g.label,
     color: g.category ? (utilityCategory(g.category)?.color as string) : OTHER_COLOR, // unrecognised kinds are grey, never a guessed colour
+    proposed: g.proposed || undefined,
     items: g.items,
   }));
   // Utilities first (in category order), unknown kinds next, drawing furniture last, so

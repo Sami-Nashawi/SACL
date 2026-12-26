@@ -35,7 +35,7 @@ describe("auto grouping", () => {
       line("OTHER", "PW"),
     ];
     const groups = groupLines(lines, "layer");
-    expect(groups.map((g) => g.label).sort()).toEqual(["Etisalat", "Water"]); // both PW layers are one Water kind
+    expect(groups.map((g) => g.label).sort()).toEqual(["Etisalat (Proposed)", "Water"]); // future duct is its own proposed kind; both PW layers are one Water kind
     expect(groups.find((g) => g.label === "Water")?.items).toHaveLength(2);
   });
 
@@ -49,17 +49,20 @@ describe("auto grouping", () => {
     expect(groups.find((g) => g.label === "TEXT")?.items[0].include).toBe(false); // furniture inside a utility drawing stays unticked
   });
 
-  it("proposed/future work starts unticked inside its utility kind; existing stays ticked", () => {
+  it("proposed/future work is its own tickable kind per utility, ticked by default (never forced off)", () => {
     const groups = groupLines([
       line("DU", "DU DU DUCT"), line("DU", "DU_PRO_JRC_BOX", 358100),
       line("SWD", "SWD Proposed Drainage Line", 358200), line("SWD", "SWD Gully", 358300),
-      line("WA-SE", "Etisalat Future Duct", 358400),
+      line("WA-SE", "Etisalat Future Duct", 358400), line("ET", "ET etisalat DUCT", 358500),
     ], "layer");
-    const du = groups.find((g) => g.label === "DU");
-    expect(du?.items.map((i) => i.include).sort()).toEqual([false, true]); // proposed box unticked, existing duct ticked
-    const storm = groups.find((g) => g.label === "Storm Water");
-    expect(storm?.items.map((i) => i.include).sort()).toEqual([false, true]);
-    expect(groups.find((g) => g.label === "Etisalat")?.items[0].include).toBe(false); // future duct unticked
+    expect(groups.map((g) => g.label).sort()).toEqual(
+      ["DU", "DU (Proposed)", "Etisalat", "Etisalat (Proposed)", "Storm Water", "Storm Water (Proposed)"]);
+    // Everything starts ticked — unticking proposed work is the admin's choice.
+    expect(groups.every((g) => g.items.every((i) => i.include))).toBe(true);
+    // Unticking a proposed kind excludes exactly its lines, nothing else.
+    const kept = groups.filter((g) => !g.proposed).flatMap((g) => g.items);
+    expect(kept).toHaveLength(3);
+    expect(groups.find((g) => g.label === "DU (Proposed)")?.color).toBe(groups.find((g) => g.label === "DU")?.color);
   });
 
   it("generic layers take the drawing's utility category", () => {

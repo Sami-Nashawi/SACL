@@ -261,14 +261,9 @@ export default function LayoutUploader({ existing, onSaved }: { existing: string
             </label>
           )}
           <p className="note">{rows.length} {rows.length === 1 ? "line" : "lines"} in {srcs.length} {srcs.length === 1 ? "kind" : "kinds"}{(() => {
-            const furniture = rows.filter((r) => !r.include && r.untickedReason === "non-utility").length;
-            const proposed = rows.filter((r) => !r.include && r.untickedReason === "proposed").length;
-            const parts = [
-              furniture ? `${furniture} unticked because their layer is not a utility (road edges, text and the like)` : "",
-              proposed ? `${proposed} unticked as proposed/future work (not in the ground yet)` : "",
-            ].filter(Boolean);
-            return parts.length ? `, ${parts.join(", ")} — tick any you do want` : "";
-          })()}. Name each kind (for example "Etisalat") and pick its colour; its separate lines are numbered along the road and follow that name. Tap a line in the plan or a row to see which one it is, then untick or rename single parts. Tick or untick a whole kind with the box next to its colour. Using an existing layout name adds to it.</p>
+            const furniture = rows.filter((r) => !r.include).length;
+            return furniture ? `, ${furniture} unticked because their layer is not a utility (road edges, text and the like) — tick any you do want` : "";
+          })()}.{srcs.some((s) => /\(Proposed\)$/i.test(meta[s].label)) ? " Proposed/future work is shown as its own kind (\"… (Proposed)\") so you can untick it with one box if you don't want it." : ""} Name each kind (for example "Etisalat") and pick its colour; its separate lines are numbered along the road and follow that name. Tap a line in the plan or a row to see which one it is, then untick or rename single parts. Tick or untick a whole kind with the box next to its colour. Using an existing layout name adds to it.</p>
           {looksWrong && <p className="banner warn">Some coordinates do not look like UTM metres. Check the drawing's coordinate system before saving.</p>}
           <PlanPreview rows={rows} meta={meta} selected={selected} onSelect={setSelected} />
           {srcs.map((src) => (
