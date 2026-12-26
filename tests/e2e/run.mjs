@@ -186,11 +186,11 @@ const P = [[358000, 2799000], [358050, 2799010], [358100, 2799040]];
   r = await v({ project: "T", zone: 40, cables: [line("A", "X", "", Array.from({ length: 20001 }, (_, i) => [i, i]))] }); ok(r.status === 400, "20001 points 400", r.status);
   r = await v({ project: "T", zone: 40, cables: [line("A", "X", "", Array.from({ length: 20000 }, (_, i) => [358000 + i, 2799000 + i]))] }); ok(r.status === 200, "20000 points accepted", r.status);
   r = await admin.req("/api/cables", { method: "POST", body: undefined }); ok(r.status === 400, "no body 400", r.status);
-  r = await v({ project: "Road A", zone: 40, cables: [line("ETC 1", "ETC", "", P), line("NEW", "ETC", "", P)] }); ok(r.status === 409 && /ETC 1/.test(r.json.error), "name clash inside the same layout 409", JSON.stringify(r.json));
-  r = await admin.req("/api/cables"); ok(r.json.cables.filter((c) => c.project === "Road A").length === 3 && !r.json.cables.some((c) => c.name === "NEW"), "409 saved nothing (no partial save)");
+  r = await v({ project: "Road A", zone: 40, cables: [line("ETC 1", "ETC", "", P), line("NEW", "ETC", "", P)] }); ok(r.status === 200 && r.json.saved === 1 && r.json.received === 2, "re-saving an existing line is skipped, the new one lands (idempotent resume)", JSON.stringify(r.json));
+  r = await admin.req("/api/cables"); ok(r.json.cables.filter((c) => c.project === "Road A").length === 4 && r.json.cables.some((c) => c.name === "NEW"), "skipped duplicate did not double-save");
   r = await v({ project: "Road B", zone: 40, cables: [line("ETC 1", "ETC", "#abcdef", P)] }); ok(r.status === 200, "same line name in another layout is fine", r.status);
   r = await v({ project: "Road A", zone: 40, cables: [line("PW 1", "PW", "", P)] }); ok(r.status === 200, "adding to an existing layout works", r.status);
-  r = await admin.req("/api/cables?project=Road%20A"); ok(r.json.cables.length === 4, "layout now has 4 lines", r.json.cables.length);
+  r = await admin.req("/api/cables?project=Road%20A"); ok(r.json.cables.length === 5, "layout now has 5 lines", r.json.cables.length);
   r = await v({ project: "Odd <b>&\"'", zone: 40, cables: [line("<script>x</script>", "A&B", "", P)] }); ok(r.status === 200, "special characters stored", r.status);
   r = await admin.req("/api/cables?project=" + encodeURIComponent("Odd <b>&\"'")); ok(r.json.cables[0]?.name === "<script>x</script>", "special characters round-trip unchanged", JSON.stringify(r.json.cables?.[0]?.name));
 

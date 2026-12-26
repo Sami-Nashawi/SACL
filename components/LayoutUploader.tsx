@@ -13,9 +13,12 @@ import { apiFetch, friendlyError } from "@/lib/api";
 
 const stem = (name: string) => name.replace(/\.(dwg|dxf)$/i, "");
 
-// A big layout is thousands of lines. Sending them all in one request outlives the
-// request timeout (and the server's), so save in chunks and say how far it got.
-export const SAVE_CHUNK = 500;
+// A big layout is thousands of lines, and writing them is slow. Save in small chunks,
+// a few at a time, and say how far it got. The server skips lines already saved, so a
+// chunk that landed after the browser stopped waiting is harmless to send again.
+export const SAVE_CHUNK = 100;
+export const SAVE_PARALLEL = 3;
+const round3 = (v: number) => Math.round(v * 1000) / 1000; // mm precision is plenty, and the payload stays small
 
 // Adds a layout from drawings. Choose a sheet together with the drawings it links to (DWG or DXF): they are matched by file name
 // and placed where the sheet says, and anything still missing is listed. Then name each kind of line and save.
@@ -136,25 +139,35 @@ export default function LayoutUploader({ existing, onSaved }: { existing: string
       `Only ${chosen.length} line${chosen.length === 1 ? "" : "s"} will be saved. The utilities inside the missing drawings will NOT be in this layout.\n\nSave anyway?`)) return;
     setBusy(true); setMsg(null);
     const total = chosen.length;
+    const chunks: Row[][] = [];
+    for (let at = 0; at < total; at += SAVE_CHUNK) chunks.push(chosen.slice(at, at + SAVE_CHUNK));
     const savedRows: Row[] = [];
     let failure = "";
-    for (let at = 0; at < total && !failure; at += SAVE_CHUNK) {
-      const chunk = chosen.slice(at, at + SAVE_CHUNK);
-      setProgress(total > SAVE_CHUNK ? `Saving ${savedRows.length.toLocaleString()} of ${total.toLocaleString()} lines…` : "");
-      try {
-        const res = await apiFetch("/api/cables", { method: "POST", headers: { "Content-Type": "application/json" }, timeoutMs: 60000,
-          body: JSON.stringify({ project: layout, zone, cables: chunk.map((r) => ({ name: r.name, layer: meta[r.src].label, color: meta[r.src].color, points: r.points })) }) });
-        if (res.ok) savedRows.push(...chunk);
-        else failure = ((await res.json().catch(() => ({}))) as { error?: string }).error ?? "Could not save.";
-      } catch (e) { failure = friendlyError(e); }
-    }
+    let next = 0;
+    const showProgress = () => setProgress(total > SAVE_CHUNK ? `Saving ${savedRows.length.toLocaleString()} of ${total.toLocaleString()} lines…` : "");
+    showProgress();
+    // A few chunks at a time: each write is slow, so one at a time takes forever,
+    // but a flood would swamp the database. On failure, chunks already running finish
+    // (their lines count as saved) and no new ones start.
+    const worker = async () => {
+      while (!failure && next < chunks.length) {
+        const chunk = chunks[next++];
+        try {
+          const res = await apiFetch("/api/cables", { method: "POST", headers: { "Content-Type": "application/json" }, timeoutMs: 120000,
+            body: JSON.stringify({ project: layout, zone, cables: chunk.map((r) => ({ name: r.name, layer: meta[r.src].label, color: meta[r.src].color, points: r.points.map(([e, n]) => [round3(e), round3(n)]) })) }) });
+          if (res.ok) { savedRows.push(...chunk); showProgress(); }
+          else failure = failure || (((await res.json().catch(() => ({}))) as { error?: string }).error ?? "Could not save.");
+        } catch (e) { failure = failure || friendlyError(e); }
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(SAVE_PARALLEL, chunks.length) }, worker));
     setBusy(false); setProgress("");
     if (!failure) {
       setMsg({ ok: true, text: `Saved ${total.toLocaleString()} ${total === 1 ? "line" : "lines"} into "${layout}".` });
       setRows([]); setMeta({}); setFiles([]); setProblems([]); onSaved(layout);
     } else if (savedRows.length) {
       // Part of the layout is in. Take those rows out of the list so pressing Save
-      // again continues with the rest instead of hitting duplicate names.
+      // again continues with the rest (re-sending them would be skipped anyway).
       const done = new Set(savedRows);
       setRows((rs) => rs.filter((r) => !done.has(r)));
       setMsg({ ok: false, text: `Saved ${savedRows.length.toLocaleString()} of ${total.toLocaleString()} lines into "${layout}", then stopped: ${failure} Press Save again to continue with the remaining ${(total - savedRows.length).toLocaleString()} line${total - savedRows.length === 1 ? "" : "s"}.` });

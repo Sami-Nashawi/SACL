@@ -4,6 +4,7 @@ import { authorize } from "@/lib/session";
 import { measure } from "@/lib/cable-types";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60; // a chunk of a big layout can be slow to write; give it the full minute
 
 // Without ?project: the list (no points). With ?project=NAME: every line of that layout, with points.
 export async function GET(req: NextRequest) {
@@ -40,11 +41,12 @@ export async function POST(req: NextRequest) {
   if (names.some((n) => !n || n.length > 120)) return NextResponse.json({ error: "Every line needs a name (up to 120 characters)" }, { status: 400 });
   if (new Set(names.map((n) => n.toLowerCase())).size !== names.length) return NextResponse.json({ error: "Two lines in this upload have the same name" }, { status: 400 });
   if (!items.every((c) => validPoints(c.points))) return NextResponse.json({ error: "A line has invalid points" }, { status: 400 });
-  const taken = await db.cable.findMany({ where: { project, name: { in: names } }, select: { name: true } });
-  if (taken.length) return NextResponse.json({ error: `Already in this layout: ${taken.map((t: { name: string }) => t.name).join(", ")}. Rename and try again.` }, { status: 409 });
-  // One bulk insert: a big layout is thousands of lines, and one insert per line
-  // (even in a transaction) takes longer than the request is allowed to live.
-  await db.cable.createMany({
+  // One bulk insert, skipping lines already in the layout: a big save runs in chunks and a
+  // chunk can land after the browser gave up waiting, so re-sending saved lines must be a
+  // safe no-op (idempotent resume), never a duplicate-name error. "saved" is how many were
+  // actually inserted; "received" is how many were sent.
+  const { count } = await db.cable.createMany({
+    skipDuplicates: true,
     data: items.map((c, i) => ({
       name: names[i], project, zone,
       layer: (c.layer ?? "").trim().slice(0, 80),
@@ -52,5 +54,5 @@ export async function POST(req: NextRequest) {
       points: c.points as [number, number][], ...measure(c.points as [number, number][]),
     })),
   });
-  return NextResponse.json({ saved: items.length });
+  return NextResponse.json({ saved: count, received: items.length });
 }

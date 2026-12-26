@@ -35,6 +35,11 @@ const model = (name) => ({
   }),
   createMany: (a) => lazy(() => {
     const rows = a.data.map((d) => ({ id: newId(), ...cfg[name].defaults(), ...d, createdAt: new Date(), updatedAt: new Date() }));
+    if (a.skipDuplicates) { // like Prisma/Postgres ON CONFLICT DO NOTHING: insert what fits, count only those
+      const kept = [];
+      for (const row of rows) if (!clash(name, [...store[name], ...kept], row)) kept.push(row);
+      store[name].push(...kept); return { count: kept.length };
+    }
     for (const row of rows) if (clash(name, [...store[name], ...rows.filter((x) => x !== row)], row)) throw err("P2002", "Unique constraint failed");
     store[name].push(...rows); return { count: rows.length };
   }),
