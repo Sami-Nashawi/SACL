@@ -42,30 +42,68 @@ const PREFIX: Record<string, string> = {
   DC: "District Cooling", ITS: "Traffic",
 };
 
-// Keyword rules for layers without a telling prefix — and for AN-GS, a mixed
-// existing-utilities source whose layers must be read by keyword, never by its prefix
-// (AN-GS is not all gas). Short codes match whole tokens only ("tel" in HOTEL and
-// "lv" in VALVE do not count); long compounds match as substrings because drawings
-// glue them together (ELECTRICCABLEMARKER, TELEPHONEOVERHEADLINE, GASPIPE).
-function byKeyword(raw: string): UtilityCategory | null {
-  const t = tokens(raw), has = (...ws: string[]) => ws.some((w) => t.includes(w));
+// Keyword rules, in two strengths. EXPLICIT words name the utility/operator itself
+// ("PROPOSED ETISALAT LINE" inside a DU drawing is Etisalat, not DU), so they beat the
+// source prefix. INDICATIVE words name a component (OHL, FEEDER, WATER) that several
+// utilities share — a street-light OHL is still Street Light — so they only decide
+// when there is no telling prefix. Short codes match whole tokens only ("tel" in
+// HOTEL and "lv" in VALVE do not count); long compounds match as substrings because
+// drawings glue them together (ELECTRICCABLEMARKER, TELEPHONEOVERHEADLINE, GASPIPE).
+function byExplicitKeyword(t: string[]): UtilityCategory | null {
+  const has = (...ws: string[]) => ws.some((w) => t.includes(w));
   const joined = t.join(" "), squashed = t.join("");
-  if (squashed.includes("STREETLIGHT") || joined.includes("STREET LIGHT") || has("LIGHTING", "LTG")) return cat("Street Light");
-  if (squashed.includes("ETISALAT") || has("ETC")) return cat("Etisalat");
+  if (squashed.includes("STREETLIGHT") || joined.includes("STREET LIGHT") || has("LIGHTING", "LTG", "SL")) return cat("Street Light");
+  if (squashed.includes("ETISALAT") || has("ETC", "ET")) return cat("Etisalat");
   if (has("DU")) return cat("DU");
   // Storm before water, so "STORM WATER" / "SURFACE WATER" are never potable water.
-  if (has("SWD", "SSD", "STORM", "DRAIN", "DRAINAGE", "GULLY", "SOAKAWAY") || joined.includes("SURFACE WATER")) return cat("Storm Water");
+  if (has("SWD", "SSD", "STORM", "DRAINAGE", "GULLY", "SOAKAWAY") || joined.includes("SURFACE WATER")) return cat("Storm Water");
   if (has("SEW", "SEWER", "SEWERAGE", "FOUL") || squashed.includes("SEPTIC")) return cat("Sewerage");
   if (has("IRR", "IRRIGATION", "TSE")) return cat("Irrigation");
   if (has("GS", "GAS", "LPG", "SNG") || squashed.includes("GASPIPE") || (has("FUEL", "FULE") && has("PIPE", "JET", "LINE"))) return cat("Gas"); // "Fule" as spelled in the drawing
   if (squashed.includes("ELECTRIC") || squashed.includes("POWERLINE") || squashed.includes("TRANSMISSION") ||
-      has("EL", "ELEC", "PWR", "POWER", "PYLON", "SUBSTATION", "FEEDER", "OHL", "UGL", "LV", "MV", "HV", "DEWA", "SEWA", "FEWA", "TRANSCO") ||
+      has("EL", "ELEC", "PWR", "POWER", "DEWA", "SEWA", "FEWA", "TRANSCO") ||
       t.some((w) => /^\d+KV$/.test(w) || w === "KV")) return cat("Electrical");
-  if (squashed.includes("TELEPHONE") || has("TEL", "TELECOM", "FIBER", "FIBRE", "FIB", "COMM", "ELV")) return cat("Telephone");
-  if (joined.includes("DISTRICT COOLING") || has("COOLING", "CHW", "TABREED", "EMPOWER")) return cat("District Cooling");
+  if (squashed.includes("TELEPHONE") || has("TEL", "TELECOM")) return cat("Telephone");
+  if (joined.includes("DISTRICT COOLING") || has("COOLING", "CHW", "TABREED", "EMPOWER", "DC")) return cat("District Cooling");
   if (has("TRAFFIC", "SIGNAL", "ITS")) return cat("Traffic");
-  if (has("WA", "PW", "WATER", "WTR", "POTABLE")) return cat("Water");
+  // "WATER" alone is not explicit (an irrigation water main is Irrigation); the WA/PW
+  // codes and POTABLE do name the water utility.
+  if (has("WA", "PW", "POTABLE")) return cat("Water");
   return null;
+}
+
+function byIndicativeKeyword(t: string[]): UtilityCategory | null {
+  const has = (...ws: string[]) => ws.some((w) => t.includes(w));
+  if (has("DRAIN")) return cat("Storm Water");
+  if (has("PYLON", "SUBSTATION", "FEEDER", "OHL", "UGL", "LV", "MV", "HV")) return cat("Electrical");
+  if (has("FIBER", "FIBRE", "FIB", "COMM", "ELV")) return cat("Telephone");
+  if (has("WATER", "WTR")) return cat("Water");
+  return null;
+}
+
+const byKeyword = (t: string[]) => byExplicitKeyword(t) ?? byIndicativeKeyword(t);
+
+// Does the layer itself name a utility (not just sit in a utility drawing)? The
+// source prefix token is not read again, so "ST Defpoints" names no utility while
+// "ROAD_CROSSING_PW" names Water. Used to keep drawing furniture unticked even
+// inside a utility drawing.
+export function hasExplicitUtility(rawLayer: string): boolean {
+  const t = tokens((rawLayer ?? "").trim());
+  if (t[0] === "AN" && t[1] === "GS") {
+    let rest = t.slice(2);
+    while (rest[0] === "AN" && rest[1] === "GS") rest = rest.slice(2);
+    return byExplicitKeyword(rest) !== null;
+  }
+  return byExplicitKeyword(PREFIX[t[0]] ? t.slice(1) : t) !== null;
+}
+
+// Proposed / future work is not in the ground yet, so the uploader starts it unticked
+// (the admin can tick it back). Whole tokens only: PROPOSED, PROPOSAL, FUTURE and the
+// abbreviations PROP and PRO as their own segment ("DU_PRO_JRC_BOX", "PRO-WO") count;
+// "PRO" inside another word (PROFILE, APPROVED) does not. "PRO-WO" is read as proposed
+// work — if a drawing means something else by it, those lines are one tick away.
+export function isProposedWork(rawLayer: string): boolean {
+  return tokens(rawLayer ?? "").some((w) => w === "PROPOSED" || w === "PROPOSAL" || w === "FUTURE" || w === "PROP" || w === "PRO");
 }
 
 // The clean category for a raw saved layer / drawing layer, or null when unrecognised.
@@ -79,11 +117,16 @@ export function utilityCategory(rawLayer: string): UtilityCategory | null {
   if (t[0] === "AN" && t[1] === "GS") {
     let rest = t.slice(2);
     while (rest[0] === "AN" && rest[1] === "GS") rest = rest.slice(2); // source + layer can repeat it
-    return byKeyword(rest.join(" "));
+    return byKeyword(rest);
   }
   const prefix = PREFIX[t[0]];
-  if (prefix) return cat(prefix);
-  return byKeyword(raw);
+  if (prefix) {
+    // An explicit utility named in the rest of the layer beats the drawing it sits in
+    // ("DU PROPOSED ETISALAT LINE" -> Etisalat). The first token is the prefix itself,
+    // so it is not read again; generic layers ("DU DUCT", "ET BOX") keep the prefix.
+    return byExplicitKeyword(t.slice(1)) ?? cat(prefix);
+  }
+  return byKeyword(t);
 }
 
 // What a kind is called on screen: its clean category, or its original name when

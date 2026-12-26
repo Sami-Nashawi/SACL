@@ -1,7 +1,7 @@
 // Clean utility naming: raw drawing kinds ("ET etisalat DUCT") shown as categories
 // ("Etisalat") everywhere, with standard colours and no re-upload of saved layouts.
 import { describe, expect, it, vi } from "vitest";
-import { displayLayerName, displayLineName, utilityCategory } from "@/lib/utility";
+import { displayLayerName, displayLineName, isProposedWork, utilityCategory } from "@/lib/utility";
 import { groupLayouts, toLines, type CableFull } from "@/lib/cable-types";
 
 const name = (raw: string) => utilityCategory(raw)?.name ?? null;
@@ -36,6 +36,30 @@ describe("utility category mapping", () => {
     expect(name("AN-GS SEPTICTANK")).toBe("Sewerage");
     expect(name("AN-GS INT")).toBeNull();
     expect(name("AN-GS 0")).toBeNull();
+  });
+
+  it("an explicit utility named in the layer beats the drawing prefix", () => {
+    expect(name("DU PROPOSED ETISALAT LINE")).toBe("Etisalat"); // Sami's case: Etisalat work inside the DU drawing
+    expect(name("DU ETC DUCT")).toBe("Etisalat");
+    expect(name("ET DU DUCT")).toBe("DU");
+    expect(name("WA IRRIGATION MAIN")).toBe("Irrigation");
+    expect(name("ET GAS PIPE")).toBe("Gas");
+    expect(name("DU STREET LIGHT CABLE")).toBe("Street Light");
+    expect(name("ST SEWER LINE")).toBe("Sewerage");
+    // Generic layers keep the prefix; component words do not override it.
+    expect(name("DU DUCT")).toBe("DU");
+    expect(name("ET BOX")).toBe("Etisalat");
+    expect(name("ST OHL")).toBe("Street Light"); // street-light overhead line, not Electrical
+    expect(name("IRR WATER MAIN")).toBe("Irrigation"); // "water" alone does not claim potable Water
+    expect(name("DU DU DUCT")).toBe("DU");
+  });
+
+  it("proposed/future work is detected by whole token", () => {
+    for (const l of ["DU_PRO_JRC_BOX", "SWD Proposed Drainage Line", "ST future light", "Etisalat Future Duct",
+      "WA-EWA EARLIER PROPOSED DN1600 WATER PIPELINE", "WA-EWA PRO-WO", "PROP_ETC_DUCT", "PROPOSAL GAS MAIN"])
+      expect(isProposedWork(l), l).toBe(true);
+    for (const l of ["DU DU DUCT", "DU SPAN_ASBUILT", "ET EX_ETC_DUCT", "ROAD_PROFILE", "APPROVED_DUCT", "IRR EX_TSE_LINE"])
+      expect(isProposedWork(l), l).toBe(false);
   });
 
   it("guards against false positives", () => {
@@ -82,16 +106,17 @@ describe("utility category mapping", () => {
       id, name: `${layer} ${id}`, project: "C057", layer, color, zone: 40, lengthM: 10,
       minE: 0, maxE: 1, minN: 0, maxN: 1, updatedAt: "", points: [[0, 0], [1, 1]],
     });
-    const cables = [mk("1", "ET etisalat DUCT", "#8e44ad"), mk("2", "ET BOX"), mk("3", "DU DU DUCT", "#8e44ad"), mk("4", "AN-GS INT")];
+    const cables = [mk("1", "ET etisalat DUCT", "#8e44ad"), mk("2", "ET BOX"), mk("3", "DU DU DUCT", "#8e44ad"), mk("4", "AN-GS INT", "#f9a825"), mk("5", "AN-GS 0", "!#123456")];
     const [layout] = groupLayouts(cables);
     expect(layout.layers).toEqual(expect.arrayContaining([
       { layer: "Etisalat", count: 2, color: "#8e44ad" },
       { layer: "DU", count: 1, color: "#d81b60" }, // saved purple overridden by DU magenta
-      { layer: "AN-GS INT", count: 1, color: expect.any(String) },
+      { layer: "AN-GS INT", count: 1, color: "#546e7a" }, // unrecognised is grey, not the saved Gas-amber
+      { layer: "AN-GS 0", count: 1, color: "#123456" }, // admin-chosen colour still wins
     ]));
     const lines = toLines(cables);
     expect(lines.map((l) => [l.name, l.layer])).toEqual([
-      ["Etisalat 1", "Etisalat"], ["Etisalat 2", "Etisalat"], ["DU 3", "DU"], ["AN-GS INT 4", "AN-GS INT"],
+      ["Etisalat 1", "Etisalat"], ["Etisalat 2", "Etisalat"], ["DU 3", "DU"], ["AN-GS INT 4", "AN-GS INT"], ["AN-GS 0 5", "AN-GS 0"],
     ]);
   });
 });

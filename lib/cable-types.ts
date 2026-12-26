@@ -1,5 +1,4 @@
 import type { Line, Pt } from "./engine";
-import { colorFor } from "./colors";
 import { adminColorOf, categoryOrder, displayLayerName, displayLineName, OTHER_COLOR, utilityCategory } from "./utility";
 
 export { displayLayerName, displayLineName };
@@ -15,20 +14,16 @@ export type CableFull = CableSummary & { points: [number, number][] };
 
 // One colour per kind as shown (clean category, or the original name when unrecognised).
 // An admin-chosen colour (marked, see lib/utility.ts) wins; then the category's
-// standard colour; unrecognised kinds keep a colour saved on their lines, else palette.
+// standard colour; unrecognised kinds are grey — a colour the uploader guessed and
+// saved on their lines (AN-GS INT came out Gas-amber) must not claim a utility colour.
 export function layerColors(items: { layer: string; color: string; name: string }[]): Map<string, string> {
   const out = new Map<string, string>();
   for (const it of items) {
     const shown = displayLayerName(it.layer);
     const admin = adminColorOf(it.color);
     if (admin) out.set(shown, admin);
-    else if (!out.has(shown)) {
-      const category = utilityCategory(it.layer);
-      out.set(shown, category ? category.color : /^#[0-9a-fA-F]{6}$/.test(it.color) ? it.color : "");
-    } else if (!out.get(shown) && /^#[0-9a-fA-F]{6}$/.test(it.color)) out.set(shown, it.color);
+    else if (!out.has(shown)) out.set(shown, utilityCategory(it.layer)?.color ?? OTHER_COLOR);
   }
-  let i = 0;
-  for (const [layer, color] of out) { if (!color) out.set(layer, layer === "Other" ? OTHER_COLOR : colorFor(layer, i)); i++; }
   return out;
 }
 

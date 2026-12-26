@@ -1,5 +1,5 @@
-import { colorFor, utilityColor } from "./colors";
-import { categoryOrder, utilityCategory } from "./utility";
+import { utilityColor } from "./colors";
+import { categoryOrder, hasExplicitUtility, isProposedWork, OTHER_COLOR, utilityCategory } from "./utility";
 import { cleanLayer } from "./dxf";
 import type { SourceLine } from "./drawing";
 
@@ -29,11 +29,17 @@ const NON_UTILITY = new Set([
   "frame", "legend", "table", "chainage", "profile", "section", "pavement", "footpath",
   "carriageway", "median", "shoulder", "slope", "contour", "fence", "wall", "north",
   "scale", "viewport", "paper", "sheet", "drawing", "xref", "temp", "temporary",
+  "cabin", "mosque", "barrier", "level",
 ]);
+// Furniture words drawings glue into one token ("ROADUPSTANDKERB", "COMPOUNDWALL").
+const NON_UTILITY_GLUED = ["kerb", "curb", "yellowline", "border"];
 export function isNonUtilityLayer(layer: string): boolean {
   const name = cleanLayer(layer);
-  if (utilityColor(name)) return false;
-  return name.toLowerCase().split(/[^a-z0-9]+/).some((t) => NON_UTILITY.has(t));
+  // A utility named in the layer wins ("ROAD_CROSSING_PW" is water), but merely
+  // sitting in a utility drawing does not: "ST Defpoints" is still furniture.
+  if (hasExplicitUtility(name)) return false;
+  return name.toLowerCase().split(/[^a-z0-9]+/).some((t) =>
+    NON_UTILITY.has(t) || NON_UTILITY_GLUED.some((g) => t.includes(g)) || t.endsWith("wall") || t.endsWith("shed"));
 }
 
 // A layer name that says nothing about which utility it is ("PIPE" inside the irrigation drawing):
@@ -67,7 +73,10 @@ export function groupLines(lines: SourceLine[], mode: GroupMode): LineGroup[] {
     const key = category ? `cat:${category.name}` : mode === "file" ? line.source : `${line.source}|${layer.toLowerCase()}`;
     const label = category ? category.name : mode === "file" || GENERIC.test(layer) ? line.source : layer;
     const group = byKey.get(key) ?? { label, source: line.source, hint: `${label} ${layer} ${line.source}`, category: category?.name ?? null, items: [] };
-    group.items.push({ line, include: !isNonUtilityLayer(line.layer ?? "0") });
+    // Drawing furniture and proposed/future work start unticked: furniture is not a
+    // utility, and proposed work is not in the ground yet. The admin can tick either
+    // back in the review list.
+    group.items.push({ line, include: !isNonUtilityLayer(line.layer ?? "0") && !isProposedWork(layer) });
     byKey.set(key, group);
   }
   // The same unrecognised layer name in two drawings stays two kinds, told apart by the
@@ -77,7 +86,7 @@ export function groupLines(lines: SourceLine[], mode: GroupMode): LineGroup[] {
   const groups = [...byKey.entries()].map(([key, g], i) => ({
     key,
     label: !g.category && multi && (labelCounts.get(g.label.toLowerCase()) ?? 0) > 1 ? `${g.label} · ${g.source}` : g.label,
-    color: g.category ? (utilityCategory(g.category)?.color as string) : colorFor(g.hint, i),
+    color: g.category ? (utilityCategory(g.category)?.color as string) : OTHER_COLOR, // unrecognised kinds are grey, never a guessed colour
     items: g.items,
   }));
   // Utilities first (in category order), unknown kinds next, drawing furniture last, so

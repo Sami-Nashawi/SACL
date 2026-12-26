@@ -49,6 +49,19 @@ describe("auto grouping", () => {
     expect(groups.find((g) => g.label === "TEXT")?.items[0].include).toBe(false); // furniture inside a utility drawing stays unticked
   });
 
+  it("proposed/future work starts unticked inside its utility kind; existing stays ticked", () => {
+    const groups = groupLines([
+      line("DU", "DU DU DUCT"), line("DU", "DU_PRO_JRC_BOX", 358100),
+      line("SWD", "SWD Proposed Drainage Line", 358200), line("SWD", "SWD Gully", 358300),
+      line("WA-SE", "Etisalat Future Duct", 358400),
+    ], "layer");
+    const du = groups.find((g) => g.label === "DU");
+    expect(du?.items.map((i) => i.include).sort()).toEqual([false, true]); // proposed box unticked, existing duct ticked
+    const storm = groups.find((g) => g.label === "Storm Water");
+    expect(storm?.items.map((i) => i.include).sort()).toEqual([false, true]);
+    expect(groups.find((g) => g.label === "Etisalat")?.items[0].include).toBe(false); // future duct unticked
+  });
+
   it("generic layers take the drawing's utility category", () => {
     const groups = groupLines([line("IRR", "PIPE"), line("IRR", "VALVE")], "layer");
     expect(groups.map((g) => g.label)).toEqual(["Irrigation"]); // PIPE and VALVE in the IRR drawing are both Irrigation
@@ -63,5 +76,12 @@ describe("non-utility layers", () => {
     expect(isNonUtilityLayer("ROAD_CROSSING_PW")).toBe(false);
     expect(isNonUtilityLayer("ETC_DUCT")).toBe(false);
     expect(isNonUtilityLayer("SOMETHING_UNKNOWN")).toBe(false); // unknown layers stay ticked: never lose a utility silently
+  });
+  it("furniture inside a utility drawing is still furniture (bare prefix does not save it)", () => {
+    for (const l of ["ST Defpoints", "ST CDM_Road_Name", "ST IDS_EARTH ROAD", "ST Ser-STL-CIRC-TEXT", "ST Level 37",
+      "EL-SE Concrete_Barrier", "AN-GS COMPOUNDWALL", "AN-GS ROADUPSTANDKERB", "AN-GS BUILD-TEMPORARYSHED", "AN-GS CABIN"])
+      expect(isNonUtilityLayer(l), l).toBe(true);
+    expect(isNonUtilityLayer("ST STREET LIGHTING CABLE")).toBe(false);
+    expect(isNonUtilityLayer("ST Ser STL Pole 16.0m")).toBe(false);
   });
 });
